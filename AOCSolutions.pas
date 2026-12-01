@@ -17,6 +17,8 @@ type
   IntegerArray = Array Of Integer;
 
   TAdventOfCodeDay1 = class(TAdventOfCode)
+  private
+    IdMap: TDictionary<integer, integer>;
   protected
     procedure BeforeSolve; override;
     procedure AfterSolve; override;
@@ -34,34 +36,74 @@ type
     function SolveB: Variant; override;
   end;
 
-
 implementation
 
 {$REGION 'TAdventOfCodeDay1'}
-procedure TAdventOfCodeDay1.AfterSolve;
-begin
-//
-end;
-
 procedure TAdventOfCodeDay1.BeforeSolve;
-begin
-//
-end;
-
-function TAdventOfCodeDay1.SolveA: Variant;
 var
   s: string;
-  Split: TStringDynArray;
+  id, count: integer;
 begin
+  idMap := TDictionary<integer, integer>.Create;
   for s in FInput do
   begin
-    Split := SplitString(s, ' ');
+    id := s.ToInteger;
+    IdMap.TryGetValue(id, count);
+    IdMap.AddOrSetValue(id, count + 1);
   end;
 end;
 
-function TAdventOfCodeDay1.SolveB: Variant;
+procedure TAdventOfCodeDay1.AfterSolve;
 begin
-   Result := null;
+  idMap.Free;
+end;
+
+function TAdventOfCodeDay1.SolveA: Variant;
+
+  function FindMax: integer;
+  var
+    kvp: TPair<Integer, integer>;
+    BestCount: integer;
+  begin
+    Result := 0;
+    BestCount := 0;
+
+    for kvp in idMap do
+      if kvp.Value > BestCount then
+      begin
+        Result := kvp.Key;
+        BestCount := kvp.Value;
+      end;
+
+    idMap.Remove(Result);
+  end;
+
+begin
+  Result := FindMax * FindMax * FindMax
+end;
+
+function TAdventOfCodeDay1.SolveB: Variant;
+
+  function FindMin: integer;
+  var
+    kvp: TPair<Integer, integer>;
+    BestCount: integer;
+  begin
+    Result := 0;
+    BestCount := MaxInt;
+
+    for kvp in idMap do
+      if kvp.Value < BestCount then
+      begin
+        Result := kvp.Key;
+        BestCount := kvp.Value;
+      end;
+
+    idMap.Remove(Result);
+  end;
+
+begin
+  Result := FindMin * FindMin * FindMin
 end;
 {$ENDREGION}
 

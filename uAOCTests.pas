@@ -20,7 +20,7 @@ end;
 
 Const AOCTestData: array[0..0] of AOCTest =
 (
- (AOCClass: TAdventOfCodeDay1; ExpectedSolutionA: '1141'; ExpectedSolutionB: '6634')
+ (AOCClass: TAdventOfCodeDay1; ExpectedSolutionA: '329571312'; ExpectedSolutionB: '158870400')
 
 );
 
