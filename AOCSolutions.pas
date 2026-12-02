@@ -27,6 +27,15 @@ type
     function SolveB: Variant; override;
   end;
 
+  TAdventOfCodeDay2 = class(TAdventOfCode)
+  private
+    function CharToColorId(aChar: char): integer;
+    function CalcDistance(aFrom, aTo: integer): integer;
+  protected
+    function SolveA: Variant; override;
+    function SolveB: Variant; override;
+  end;
+
   TAdventOfCodeDay = class(TAdventOfCode)
   protected
     procedure BeforeSolve; override;
@@ -107,6 +116,81 @@ begin
 end;
 {$ENDREGION}
 
+{$REGION 'TAdventOfCodeDay2'}
+function TAdventOfCodeDay2.CharToColorId(aChar: char): integer;
+begin
+  Result := IndexStr(aChar, ['r', 'o', 'y', 'g', 'b', 'v']);
+end;
+
+function TAdventOfCodeDay2.CalcDistance(aFrom, aTo: integer): integer;
+begin
+  Result := aFrom - aTo;
+  if Result <= 0 then
+    inc(Result, 6);
+end;
+
+function TAdventOfCodeDay2.SolveA: Variant;
+var
+  wayPoint: char;
+  CurrentColorId, TargetColorId: integer;
+begin
+  CurrentColorId := CharToColorId('r');
+  result := 0;
+
+  for wayPoint in FInput[0] do
+  begin
+    TargetColorId := CharToColorId(wayPoint);
+    Inc(result, CalcDistance(TargetColorId, CurrentColorId));
+    CurrentColorId := TargetColorId;
+  end;
+end;
+
+function TAdventOfCodeDay2.SolveB: Variant;
+var
+  CharCounts: IntegerArray;
+
+  function PickTarget(aCurrentColorId: integer): integer;
+  var
+    BestDistance, i: integer;
+  begin
+    BestDistance := 0;
+    result := -1 ;
+    for i := 0 to 5 do
+      if (CharCounts[i] > 0) and (CalcDistance(aCurrentColorId, i) > BestDistance) then
+      begin
+        result := i;
+        BestDistance := CalcDistance(aCurrentColorId, i);
+      end;
+  end;
+
+var
+  target: char;
+  CurrentColorId, TargetColorId: integer;
+  ColorId: integer;
+begin
+  SetLength(CharCounts, 6);
+  for target in FInput[0] do
+  begin
+    ColorId := CharToColorId(target);
+    CharCounts[ColorId] := CharCounts[ColorId] + 1;
+  end;
+
+  CurrentColorId := CharToColorId('r');
+  result := 0;
+
+  TargetColorId := PickTarget(CurrentColorId);
+  repeat
+    Result := Result + CalcDistance(CurrentColorId, TargetColorId);
+    if CharCounts[TargetColorId] > 1 then
+      inc(Result, CharCounts[TargetColorId] * 6);
+
+    CharCounts[TargetColorId] := 0;
+    CurrentColorId := TargetColorId;
+    TargetColorId := PickTarget(TargetColorId);
+  until (TargetColorId = -1);
+end;
+{$ENDREGION}
+
 {$REGION 'TAdventOfCodeDay'}
 procedure TAdventOfCodeDay.AfterSolve;
 begin
@@ -127,6 +211,7 @@ begin
   begin
     Split := SplitString(s, ' ');
   end;
+
 end;
 
 function TAdventOfCodeDay.SolveB: Variant;
@@ -138,6 +223,6 @@ end;
 initialization
 
 RegisterClasses([
-  TAdventOfCodeDay1]);
+  TAdventOfCodeDay1,TAdventOfCodeDay2]);
 
 end.
