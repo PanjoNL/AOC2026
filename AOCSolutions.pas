@@ -36,6 +36,17 @@ type
     function SolveB: Variant; override;
   end;
 
+  TAdventOfCodeDay3 = class(TAdventOfCode)
+  private
+    resultA, ResultB: Variant;
+  protected
+    procedure BeforeSolve; override;
+
+    function SolveA: Variant; override;
+    function SolveB: Variant; override;
+  end;
+
+
   TAdventOfCodeDay = class(TAdventOfCode)
   protected
     procedure BeforeSolve; override;
@@ -124,7 +135,7 @@ end;
 
 function TAdventOfCodeDay2.CalcDistance(aFrom, aTo: integer): integer;
 begin
-  Result := aFrom - aTo;
+  Result := aTo - aFrom;
   if Result <= 0 then
     inc(Result, 6);
 end;
@@ -140,7 +151,7 @@ begin
   for wayPoint in FInput[0] do
   begin
     TargetColorId := CharToColorId(wayPoint);
-    Inc(result, CalcDistance(TargetColorId, CurrentColorId));
+    Inc(result, CalcDistance(CurrentColorId, TargetColorId));
     CurrentColorId := TargetColorId;
   end;
 end;
@@ -151,22 +162,22 @@ var
 
   function PickTarget(aCurrentColorId: integer): integer;
   var
-    BestDistance, i: integer;
+    tmp, i: integer;
   begin
-    BestDistance := 0;
     result := -1 ;
     for i := 0 to 5 do
-      if (CharCounts[i] > 0) and (CalcDistance(aCurrentColorId, i) > BestDistance) then
-      begin
-        result := i;
-        BestDistance := CalcDistance(aCurrentColorId, i);
-      end;
+    begin
+      tmp := aCurrentColorId - i;
+      if tmp < 0 then
+        Inc(tmp, 6);
+      if CharCounts[tmp] > 0 then
+        exit(tmp);
+    end;
   end;
 
 var
   target: char;
-  CurrentColorId, TargetColorId: integer;
-  ColorId: integer;
+  ColorId, CurrentColorId, TargetColorId: integer;
 begin
   SetLength(CharCounts, 6);
   for target in FInput[0] do
@@ -175,19 +186,77 @@ begin
     CharCounts[ColorId] := CharCounts[ColorId] + 1;
   end;
 
-  CurrentColorId := CharToColorId('r');
+  CurrentColorId := CharToColorId('r');;
   result := 0;
 
   TargetColorId := PickTarget(CurrentColorId);
-  repeat
-    Result := Result + CalcDistance(CurrentColorId, TargetColorId);
+  while TargetColorId >= 0 do
+  begin
+    inc(Result, CalcDistance(CurrentColorId, TargetColorId));
     if CharCounts[TargetColorId] > 1 then
-      inc(Result, CharCounts[TargetColorId] * 6);
+      inc(Result, (CharCounts[TargetColorId]-1) * 6);
 
     CharCounts[TargetColorId] := 0;
     CurrentColorId := TargetColorId;
     TargetColorId := PickTarget(TargetColorId);
-  until (TargetColorId = -1);
+  end;
+end;
+{$ENDREGION}
+
+{$REGION 'TAdventOfCodeDay3'}
+procedure TAdventOfCodeDay3.BeforeSolve;
+var
+  Grid: TAocGrid<boolean>;
+
+  function IsTree(aX, aY: integer): boolean;
+  var
+    Tree: boolean;
+  begin
+    Result := Grid.TryGetValue(aX, aY, Tree) and Tree;
+  end;
+
+var
+  x, y, xDelta, yDelta, xTemp, yTemp: integer;
+begin
+  ResultA := 0;
+  ResultB := 0;
+
+  Grid := TAocGridHelper.CreateBooleanGrid(FInput);
+
+  for y := 0 to Grid.MaxY -2 do
+    for x := 0 to Grid.MaxX -2 do
+      begin
+        if not IsTree(x, y) then
+          Continue;
+
+        for yTemp := y + 1 to Grid.MaxY -1 do
+          for xTemp := x to Grid.MaxX -1 do
+          begin
+            if IsTree(xTemp, yTemp) then
+            begin
+              xDelta := xTemp - x;
+              yDelta := yTemp - y;
+
+              if IsTree(x + xDelta + yDelta, y + ydelta - xDelta) and IsTree(x + yDelta, y - xDelta) then
+              begin
+                if (xDelta = 0) or (yDelta = 0) then
+                  inc(ResultA);
+                inc(ResultB);
+              end;
+            end;
+          end;
+      end;
+  Grid.Free;
+end;
+
+function TAdventOfCodeDay3.SolveA: Variant;
+begin
+  Result := resultA;
+end;
+
+function TAdventOfCodeDay3.SolveB: Variant;
+begin
+  Result := ResultB;
 end;
 {$ENDREGION}
 
@@ -223,6 +292,6 @@ end;
 initialization
 
 RegisterClasses([
-  TAdventOfCodeDay1,TAdventOfCodeDay2]);
+  TAdventOfCodeDay1,TAdventOfCodeDay2, TAdventOfCodeDay3]);
 
 end.

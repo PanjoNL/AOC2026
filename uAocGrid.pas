@@ -84,10 +84,12 @@ type
   private
     class function CharToInt(const aChar: Char): Integer;
     class function IntToChar(const aInt: integer): char;
+    class function CharToBool(const aChar: Char): boolean;
   public
     class function CharToChar(const aChar: Char): Char;
     class function BoolToChar(const aBool: Boolean): Char;
 
+    class function CreateBooleanGrid(aStrings: TStrings; asDynamicGrid: boolean = false): TAocGrid<Boolean>;
     class function CreateCharGrid(aStrings: TStrings; asDynamicGrid: boolean = false): TAocGrid<Char>;
     class function CreateIntegerGrid(aStrings: TStrings; asDynamicGrid: boolean = false): TAocGrid<Integer>;
   end;
@@ -195,6 +197,16 @@ end;
 
 { TAocGridHelper }
 
+class function TAocGridHelper.CreateBooleanGrid(aStrings: TStrings; asDynamicGrid: boolean): TAocGrid<Boolean>;
+begin
+  if asDynamicGrid then
+  begin
+    Result := TAocDynamicGrid<Boolean>.create(aStrings, CharToBool, BoolToChar);
+    exit;
+  end;
+
+  Result := TAocStaticGrid<Boolean>.create(aStrings, CharToBool, BoolToChar);end;
+
 class function TAocGridHelper.CreateCharGrid(aStrings: TStrings; asDynamicGrid: boolean = false): TAocGrid<Char>;
 begin
   if asDynamicGrid then
@@ -222,6 +234,11 @@ begin
   Result := '.';
   if aBool then
     Result := '#';
+end;
+
+class function TAocGridHelper.CharToBool(const aChar: Char): boolean;
+begin
+  Result := aChar = '#'
 end;
 
 class function TAocGridHelper.CharToChar(const aChar: Char): Char;
