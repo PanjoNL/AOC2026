@@ -46,6 +46,13 @@ type
     function SolveB: Variant; override;
   end;
 
+  TAdventOfCodeDay4 = class(TAdventOfCode)
+  private
+    function CalculateBarcodeCost(const aBarcode: string): integer;
+  protected
+    function SolveA: Variant; override;
+    function SolveB: Variant; override;
+  end;
 
   TAdventOfCodeDay = class(TAdventOfCode)
   protected
@@ -260,6 +267,59 @@ begin
 end;
 {$ENDREGION}
 
+{$REGION 'TAdventOfCodeDay4'}
+function TAdventOfCodeDay4.CalculateBarcodeCost(const aBarcode: string): integer;
+
+ function CanUsePart(aPart: string): boolean;
+  var
+    i, partIndex: integer;
+  begin
+    result := true;
+
+    for i := Length(aPart) + 1 to length(aBarcode) do
+    begin
+      PartIndex := ((i - 1) mod Length(aPart)) + 1;
+
+      if aPart[PartIndex] = '?' then
+        aPart[PartIndex] := aBarcode[i];
+
+      if (aPart[PartIndex] <> aBarcode[i]) and (aBarcode[i] <> '?') then
+        exit(false);
+    end;
+  end;
+
+var
+  Part: string;
+begin
+  Part := aBarcode[1] ;
+
+  while not CanUsePart(Part) do
+    Part := part + aBarcode[length(part) + 1];
+
+   result := Length(Part);
+end;
+
+function TAdventOfCodeDay4.SolveA: Variant;
+var
+  s: string;
+begin
+  result := 0;
+  for s in FInput do
+    inc(result, CalculateBarcodeCost(s));
+end;
+
+function TAdventOfCodeDay4.SolveB: Variant;
+var
+  s, fullCode: string;
+begin
+  fullCode := '';
+  for s in FInput do
+    fullCode := fullCode + s;
+
+  Result := CalculateBarcodeCost(fullCode);
+end;
+{$ENDREGION}
+
 {$REGION 'TAdventOfCodeDay'}
 procedure TAdventOfCodeDay.AfterSolve;
 begin
@@ -292,6 +352,6 @@ end;
 initialization
 
 RegisterClasses([
-  TAdventOfCodeDay1,TAdventOfCodeDay2, TAdventOfCodeDay3]);
+  TAdventOfCodeDay1,TAdventOfCodeDay2, TAdventOfCodeDay3, TAdventOfCodeDay4 ]);
 
 end.
