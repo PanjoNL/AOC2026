@@ -18,12 +18,14 @@ public
   Class procedure RunTests(aConfig: TAOCConfig);
 end;
 
-Const AOCTestData: array[0..3] of AOCTest =
+Const AOCTestData: array[0..5] of AOCTest =
 (
   (AOCClass: TAdventOfCodeDay1; ExpectedSolutionA: '329571312'; ExpectedSolutionB: '158870400'),
   (AOCClass: TAdventOfCodeDay2; ExpectedSolutionA: '3895'; ExpectedSolutionB: '6337'),
   (AOCClass: TAdventOfCodeDay3; ExpectedSolutionA: '306'; ExpectedSolutionB: '1254'),
-  (AOCClass: TAdventOfCodeDay4; ExpectedSolutionA: '7893'; ExpectedSolutionB: '1995')
+  (AOCClass: TAdventOfCodeDay4; ExpectedSolutionA: '7893'; ExpectedSolutionB: '1995'),
+  (AOCClass: TAdventOfCodeDay5; ExpectedSolutionA: '17676'; ExpectedSolutionB: '40180768'),
+  (AOCClass: TAdventOfCodeDay6; ExpectedSolutionA: '1009'; ExpectedSolutionB: '32,40')
 
 );
 

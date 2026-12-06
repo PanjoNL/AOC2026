@@ -54,6 +54,33 @@ type
     function SolveB: Variant; override;
   end;
 
+  TButton = class
+  public
+    function Apply(const aValue: integer): integer; virtual; abstract;
+  end;
+
+  TAdventOfCodeDay5 = class(TAdventOfCode)
+  private
+    Buttons: TList<TButton>;
+  protected
+    procedure BeforeSolve; override;
+    procedure AfterSolve; override;
+
+    function SolveA: Variant; override;
+    function SolveB: Variant; override;
+  end;
+
+  TAdventOfCodeDay6 = class(TAdventOfCode)
+  private
+    FGrid: TAocGrid<integer>;
+  protected
+    procedure BeforeSolve; override;
+    procedure AfterSolve; override;
+
+    function SolveA: Variant; override;
+    function SolveB: Variant; override;
+  end;
+
   TAdventOfCodeDay = class(TAdventOfCode)
   protected
     procedure BeforeSolve; override;
@@ -320,6 +347,362 @@ begin
 end;
 {$ENDREGION}
 
+{$REGION 'TAdventOfCodeDay5'}
+type
+  TAppendButton = class(TButton)
+    Value: integer;
+  public
+    constructor create(aValue: integer);
+    function Apply(const aValue: integer): integer; override;
+  end;
+
+  TMultieplieButton = class(TButton)
+    Value: integer;
+  public
+    constructor create(aValue: integer);
+    function Apply(const aValue: integer): integer; override;
+  end;
+
+  TDivideButton = class(TButton)
+    Value: integer;
+  public
+    constructor create(aValue: integer);
+    function Apply(const aValue: integer): integer; override;
+  end;
+
+  TReplaceButton = class(TButton)
+    Value1, Value2: string;
+  public
+    constructor create(aValue1, aValue2: string);
+    function Apply(const aValue: integer): integer; override;
+  end;
+
+  TOctButton = class(TButton)
+  public
+    function Apply(const aValue: integer): integer; override;
+  end;
+
+{ TAppendButton }
+
+constructor TAppendButton.create(aValue: integer);
+begin
+  Value := aValue;
+end;
+
+function TAppendButton.Apply(const aValue: integer): integer;
+begin
+  Result := aValue * 10 + Value;
+end;
+
+{ TMultieplieButton }
+
+constructor TMultieplieButton.create(aValue: integer);
+begin
+  Value := aValue;
+end;
+
+function TMultieplieButton.Apply(const aValue: integer): integer;
+begin
+  Result := aValue * Value;
+end;
+
+{ TDivideButton }
+
+constructor TDivideButton.create(aValue: integer);
+begin
+  Value := aValue;
+end;
+
+function TDivideButton.Apply(const aValue: integer): integer;
+begin
+  Result := Trunc(aValue / Value);
+end;
+
+{ TReplaceButton }
+
+constructor TReplaceButton.create(aValue1, aValue2: string);
+begin
+  Value1 := aValue1;
+  Value2 := aValue2;
+end;
+
+function TReplaceButton.Apply(const aValue: integer): integer;
+begin
+  Result := aValue.ToString.Replace(Value1, Value2).ToInteger;
+end;
+
+{ TOctButton }
+
+function TOctButton.Apply(const aValue: integer): integer;
+var
+  num, m: integer;
+begin
+  num := aValue;
+  m := 1;
+  Result := 0;
+
+  While num > 0 do
+  begin
+    inc(result, (num mod 8) * m);
+    m := m * 10;
+    num := num div 8;
+  end;
+end;
+
+procedure TAdventOfCodeDay5.AfterSolve;
+begin
+  Buttons.Free;
+end;
+
+procedure TAdventOfCodeDay5.BeforeSolve;
+var
+  split, SplitCommand: TStringDynArray;
+  s, cleanCommand: string;
+  i: integer;
+begin
+ buttons := TObjectList<TButton>.Create;
+
+  Split := SplitString(FInput[0], ' ');
+  for s in Split do
+  begin
+    cleanCommand := s.Replace('[', '').Replace(']', '');
+
+    if SameText(cleanCommand, 'oct') then
+      Buttons.Add(TOctButton.Create)
+    else if SameText(cleanCommand, 'bksp') then
+      Buttons.Add(TDivideButton.Create(10))
+    else if TryStrToInt(CleanCommand, i) then
+      Buttons.Add(TAppendButton.Create(i))
+    else
+    begin
+      SplitCommand := SplitString(cleanCommand, '*/->');
+      if cleanCommand[1] = '/' then
+        Buttons.Add(TDivideButton.create(SplitCommand[1].ToInteger))
+      else if cleanCommand[1] = '*' then
+        Buttons.Add(TMultieplieButton.create(SplitCommand[1].ToInteger))
+      else if Length(SplitCommand) = 3 then
+        Buttons.Add(TReplaceButton.Create(SplitCommand[0], SplitCommand[2]))
+      else
+        Assert(False, s);
+    end;
+  end;
+end;
+
+function TAdventOfCodeDay5.SolveA: Variant;
+var
+  Seen: TDictionary<int64, boolean>;
+
+  procedure PressButtons(aDepth: integer; aCurrentVal:int64);
+  var
+    Button: TButton;
+    NewVal: int64;
+  begin
+    Seen.AddOrSetValue(aCurrentVal, true);
+
+    if aDepth >= 3 then
+      Exit;
+
+    for Button in buttons do
+    begin
+       newVal := Button.Apply(aCurrentVal);
+       PressButtons(aDepth + 1, newVal);
+    end;
+  end;
+
+var
+  res: int64;
+begin
+  Seen := TDictionary<int64, boolean>.Create;
+  PressButtons(0, 0);
+
+  Result := 0;
+  for res in Seen.Keys do
+    Result := Result + res;
+
+  Seen.Free;
+end;
+
+function TAdventOfCodeDay5.SolveB: Variant;
+var
+  Seen: TDictionary<int64, boolean>;
+
+  procedure PressButtons(aCurrentVal:int64);
+  var
+    Button: TButton;
+  begin
+    if (aCurrentVal > 9999) or Seen.ContainsKey(aCurrentVal) then
+      Exit;
+
+    Seen.AddOrSetValue(aCurrentVal, true);
+    for Button in buttons do
+      PressButtons(Button.Apply(aCurrentVal))
+  end;
+
+var
+  res: int64;
+begin
+  Seen := TDictionary<int64, boolean>.Create;
+  PressButtons(0);
+
+  Result := 0;
+  for res in Seen.Keys do
+    Result := Result + res;
+
+  Seen.Free;
+end;
+
+{$ENDREGION}
+
+{$REGION 'TAdventOfCodeDay6'}
+procedure TAdventOfCodeDay6.AfterSolve;
+begin
+  FGrid.Free;
+end;
+
+procedure TAdventOfCodeDay6.BeforeSolve;
+var
+  Connections: TDictionary<integer, TList<integer>>;
+
+  procedure FillInitialRow(const aX, aY, dX, Dy: integer);
+  var
+    prev, c, min, ToPlace: integer;
+  begin
+    if (aX >= FGrid.MaxX) or (aY >= FGrid.MaxY) then
+      Exit;
+
+    prev := FGrid.GetValue(aX-Dx, aY-Dy);
+
+    min := MaxInt;
+    toPlace := -1;
+    for c in Connections[prev] do
+    begin
+      if (Connections[c].Count < min) and (FGrid.GetValue(aX-2*Dx, aY-2*Dy) <> c) then
+      begin
+        min := Connections[c].Count;
+        toPlace := c;
+      end;
+    end;
+
+    FGrid.SetData(aX, aY, ToPlace);
+    FillInitialRow(aX+dX, aY+dY, dX, dY);
+  end;
+
+  procedure AddConnection(aFrom, aTo: integer);
+  var
+    Connection: TList<integer>;
+  begin
+    if not Connections.TryGetValue(aFrom, Connection) then
+    begin
+      Connection := TList<Integer>.Create;
+      Connection.Capacity := 4;
+      Connections.Add(aFrom, Connection);
+    end;
+
+    Connection.Add(aTo);
+  end;
+
+var
+  s: string;
+  Split: TStringDynArray;
+  i, x, y ,c, next, CurrentLight, NextLight, InitalLight, GridSize: integer;
+  kvp: TPair<integer, TList<integer>>;
+begin
+  Connections := TObjectDictionary<integer, TList<integer>>.Create([doOwnsValues]);
+
+  for s in FInput do
+  begin
+    Split := SplitString(s, '-,');
+    CurrentLight := Split[0].ToInteger;
+
+    for i := 1 to Length(split) -1 do
+    begin
+      NextLight := Split[i].ToInteger;
+      AddConnection(CurrentLight, NextLight);
+      AddConnection(NextLight, CurrentLight);
+    end;
+  end;
+
+  GridSize := Trunc(Sqrt(Connections.Count));
+  FGrid := TAocStaticGrid<integer>.Create(GridSize, GridSize);
+
+  InitalLight := MaxInt;
+  for kvp in Connections do
+    if kvp.Value.Count = 2 then
+    begin
+      InitalLight := kvp.Key;
+      break;
+    end;
+
+  FGrid.SetData(0, 0, InitalLight);
+  FGrid.SetData(1, 0, Connections[InitalLight][0]);
+  FGrid.SetData(0, 1, Connections[InitalLight][1]);
+
+  FillInitialRow(0, 2, 0, 1);
+  FillInitialRow(2, 0, 1, 0);
+
+  for x := 1 to FGrid.MaxX -1 do
+    for y := 1 to FGrid.maxY -1 do
+      for c in Connections[FGrid.GetValue(x-1, y)] do
+        if connections[FGrid.GetValue(x, y-1)].Contains(c) and (FGrid.GetValue(x-1, y-1) <> c) then
+          FGrid.SetData(x, y, c);
+
+  Connections.Free;
+end;
+
+function TAdventOfCodeDay6.SolveA: Variant;
+begin
+  result := FGrid.GetValue(FGrid.MaxX shr 1, FGrid.MaxY shr 1)
+end;
+
+function TAdventOfCodeDay6.SolveB: Variant;
+
+  function CheckResult(aPositions: Array of TPosition): string;
+  begin
+    Result := '';
+
+    if (aPositions[2].x - aPositions[1].x = 29-47) and
+       (aPositions[2].y - aPositions[1].y = 59-30) and
+       (aPositions[3].x - aPositions[1].x = 56-47) and
+       (aPositions[3].y - aPositions[1].y = 35-30) and
+       (aPositions[3].x - aPositions[2].x = 56-29) and
+       (aPositions[3].y - aPositions[2].y = 35-59) then
+          Result := Format('%d,%d', [aPositions[0].x+47-aPositions[1].x, aPositions[0].y+30-aPositions[1].y]);
+  end;
+
+var
+  i: integer;
+  kvp: TPair<TPosition, integer>;
+  Positions, MirrordPositions: array[0..3] of TPosition;
+begin
+   for kvp in FGrid do
+    begin
+      if kvp.Value <= 3 then
+        Positions[kvp.Value] := kvp.Key
+      else if kvp.Value = 2026 then
+        Positions[0] := kvp.Key;
+    end;
+
+    while true do
+    begin
+      Result := CheckResult(Positions);
+      if Result <> '' then
+        exit;
+
+      for i := 0 to 3 do
+        MirrordPositions[i] := TPosition.Create(FGrid.MaxX - Positions[i].x, Positions[i].y);
+
+      Result := CheckResult(MirrordPositions);
+      if Result <> '' then
+        exit;
+
+      for i := 0 to 3 do
+        Positions[i] := TPosition.Create(Positions[i].y, -Positions[i].x)
+    end;
+end;
+{$ENDREGION}
+
+
+
 {$REGION 'TAdventOfCodeDay'}
 procedure TAdventOfCodeDay.AfterSolve;
 begin
@@ -352,6 +735,7 @@ end;
 initialization
 
 RegisterClasses([
-  TAdventOfCodeDay1,TAdventOfCodeDay2, TAdventOfCodeDay3, TAdventOfCodeDay4 ]);
+  TAdventOfCodeDay1, TAdventOfCodeDay2, TAdventOfCodeDay3, TAdventOfCodeDay4,
+  TAdventOfCodeDay5, TAdventOfCodeDay6 ]);
 
 end.
