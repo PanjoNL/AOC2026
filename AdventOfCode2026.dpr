@@ -12,7 +12,8 @@ uses
   PriorityQueues.Detail in 'PriorityQueue\PriorityQueues.Detail.pas',
   AOCLetterReader in 'AOCLetterReader.pas',
   uAOCTimer in 'uAOCTimer.pas',
-  uAocGrid in 'uAocGrid.pas';
+  uAocGrid in 'uAocGrid.pas',
+  uLinearSystemSolver in 'uLinearSystemSolver.pas';
 
 begin
   Application.Initialize;

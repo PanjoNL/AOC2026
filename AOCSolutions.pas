@@ -11,7 +11,7 @@ uses
   System.Math, uAOCUtils, System.Types, PriorityQueues, System.Json,
   AocLetterReader, uAOCTimer, uAocGrid,
   System.Threading, System.SyncObjs, system.Hash,
-  Vcl.Imaging.pngimage, Vcl.Graphics;
+  Vcl.Imaging.pngimage, Vcl.Graphics, uLinearSystemSolver;
 
 type
   IntegerArray = Array Of Integer;
@@ -81,7 +81,22 @@ type
     function SolveB: Variant; override;
   end;
 
+  TDay7InstructionKind = (dikFixed, dikOffset, dikBetween);
+
+  TDay7Instruction = record
+    Name: string;
+    Reference1: string;
+    Reference2: string;
+    Kind: TDay7InstructionKind;
+    ValueX: Int64;
+    ValueY: Int64;
+  end;
+
   TAdventOfCodeDay7 = class(TAdventOfCode)
+  private
+    Instructions: TList<TDay7Instruction>;
+
+    function Solve(aLocation: string): string;
   protected
     procedure BeforeSolve; override;
     procedure AfterSolve; override;
@@ -722,464 +737,176 @@ end;
 
 {$REGION 'TAdventOfCodeDay7'}
 
-type
-  TFormula = class
-
-  public
-    FName: string;
-
-
-  end;
-
-  TConstant = class(TFormula)
-  public
-    FPosition: TPosition;
-  end;
-
-  TOffset = class(TFormula)
-    FOffsetFrom: string;
-    FOffset: TPosition;
-  end;
-
-  TBetween = class(TFormula)
-    FBetween1, FBetween2: string;
-  end;
-
-  TExtension = class(TFormula)
-    FMiddle, FEdge: string;
-  end;
-
-
 procedure TAdventOfCodeDay7.AfterSolve;
 begin
-//
+  inherited;
+  Instructions.Free;
 end;
 
 procedure TAdventOfCodeDay7.BeforeSolve;
-begin
-//
-end;
-
-function TAdventOfCodeDay7.SolveA: Variant;
 var
-  s: string;
+  Line: string;
   Split: TStringDynArray;
-  Found: TDictionary<string, TPosition>;
-  p, p1, p2: TPosition;
-
+  Instruction: TDay7Instruction;
 begin
-  Exit(null);
+  Instructions := TList<TDay7Instruction>.Create;
 
-//FInput.Clear;
-//FInput.Add('A is at 10606,13707');
-//FInput.Add('B is +17,-161 from A');
-//FInput.Add('C is -91,+60 from D');
-//FInput.Add('E is at 10379,13888');
-//FInput.Add('G is +0,-0 from H');
-//FInput.Add('SHOVEL is between F and C');
-//FInput.Add('F is at 9960,13817');
-//FInput.Add('D is between E and B');
-
-  Found := TDictionary<string, TPosition>.Create;
-
-  while true do
+  for Line in FInput do
   begin
-    for s in FInput do
+    Split := SplitString(Trim(Line), ' ,');
+
+    Instruction := Default(TDay7Instruction);
+    Instruction.Name := Split[0];
+    if Split[2] = 'at' then
     begin
-      Split := SplitString(s, ' ,');
-
-      if Found.ContainsKey(Split[0]) then
-        Continue;
-
-      if Split[2] = 'at' then
-        Found.Add(Split[0], TPosition.Create(Split[3].ToInt64, Split[4].ToInt64))
-      else if (Split[4] = 'from') and Found.TryGetValue(Split[5], p) then
-        Found.Add(Split[0], TPosition.Create(p.x + Split[2].Replace('+', '').ToInt64, p.y + Split[3].Replace('+', '').ToInt64))
-      else if (Split[2] = 'between') and Found.TryGetValue(Split[3], p1) and Found.TryGetValue(Split[5], p2) then
-        Found.Add(Split[0], TPosition.Create(p1.x + Trunc((p2.x - p1.x) / 2), p1.Y + Trunc((p2.y - p1.y) / 2)));
-//      else
-//        Assert(False, s);
-
-      if (Split[0] = 'SHOVEL') and Found.TryGetValue('SHOVEL', p) then
-      begin
-        Result := Format('%d,%d', [p.x, p.y]);
-        exit
-      end;
-
-
-
-
-
-
-
-
-    end;
-
-
-  end;
-
-
-
-end;
-
-Type TOffsetRule = class
-  aFrom: string;
-  aOffset: TPosition;
-end;
-
-
-function TAdventOfCodeDay7.SolveB: Variant;
-var
-  Found: TDictionary<string, TPosition>;
-  Bla: TDictionary<string, boolean>;
-
-
-
-  function CalcPosition(const aTo, aCurrentLine: string; depth: integer; out aResult: TPosition): Boolean ;
-  var
-    s: string;
-    Split: TStringDynArray;
-//    Found: TDictionary<string, TPosition>;
-    p, p1, p2: TPosition;
-    round: integer;
-  begin
-    WriteLn(depth, ':',  aTo);
-
-    // Todo Recursion proections
-    Result := False;
-
-
-    if Found.TryGetValue(aTo, aResult) then
-      Exit(True);
-
-
-    Bla.Add(aCurrentLine, true);
-
-    try
-      for s in FInput do
-      begin
-
-        if Bla.ContainsKey(s) then
-        begin
-//          WriteLn('Contiune');
-          continue;
-//
-        end;
-
-        Split := SplitString(s, ' ,');
-
-
-
-        if (split[0] = aTo) and (Split[2] = 'at') then
-        begin
-          aResult := TPosition.Create(Split[3].ToInt64, Split[4].ToInt64);
-          Found.Add(aTo, aResult);
-          Exit(True);
-        end;
-
-        if (Split[4] = 'from') then
-        begin
-          if (Split[0] = aTo) and CalcPosition(Split[5], s, depth+1, p) then
-          begin
-            aResult := TPosition.Create(p.x + Split[2].Replace('+', '').ToInt64, p.y + Split[3].Replace('+', '').ToInt64);
-            Found.Add(aTo, aResult);
-            Exit(True);
-          end;
-
-          if (Split[5] = aTo) and CalcPosition(Split[0], s, depth+1, p) then
-          begin
-            aResult := TPosition.Create(p.x - Split[2].Replace('+', '').ToInt64, p.y - Split[3].Replace('+', '').ToInt64);
-            Found.Add(aTo, aResult);
-            Exit(True);
-          end;
-        end;
-
-
-        if (Split[2] = 'between') then
-        begin
-          if (Split[0] = aTo) then
-          begin
-            if CalcPosition(Split[3], s, depth+1, p1) and CalcPosition(Split[5], s, depth+1, p2) then
-            begin
-              if odd(p2.x - p1.x)  then
-                WriteLn('OwjeeX');
-              if odd(p2.y - p1.y)  then
-                WriteLn('OwjeeY');
-
-              aResult := TPosition.Create(p1.x + Trunc((p2.x - p1.x) / 2), p1.Y + Trunc((p2.y - p1.y) / 2));
-              Found.Add(aTo, aResult);
-              exit(true);
-            end
-          end
-          else if (Split[5] = aTo) then // and  Found.TryGetValue(Split[0], p1) and Found.TryGetValue(Split[3], p2) then
-          begin
-            if CalcPosition(Split[0], s, depth+1, p1) and CalcPosition(Split[3], s, depth+1, p2) then
-            begin
-              aResult := TPosition.Create( 2*p1.x - p2.x, 2*p1.y - p2.y );
-              Found.Add(aTo, aResult);
-              exit(true);
-
-            end;
-          end
-          else if (Split[3] = aTo) then // and Found.TryGetValue(Split[0], p1) and Found.TryGetValue(Split[5], p2) then
-            if CalcPosition(Split[0], s, depth+1, p1) and CalcPosition(Split[5], s, depth+1, p2) then
-            begin
-              aResult := TPosition.Create( 2*p1.x - p2.x, 2*p1.y - p2.y );
-              Found.Add(aTo, aResult);
-              exit(true);
-
-            end;
-
-        end;
-
-      end;
-    finally
-      Bla.Remove(aCurrentLine);
-    end;
-
-
-
-  end;
-
- var
-  s: string;
-  Split: TStringDynArray;
-  p, p1, p2: TPosition;
-  round: integer;
-
-  SimpleForumlas: TList<string> ;
-  ComplexFormulas: TList<string>;
-
-  Formulas: TDictionary<string, TList<TFormula>>;
-
-//  procedure AddFormula(aFormula: TFormula);
-//  var l: TList<TFormula>;
-//  begin
-//    if not Formulas.TryGetValue(aFormula.FName) then
-//
-//
-//
-//  end;
-
-
-
-  DuplicateAt: TDictionary<string, boolean>;
-  OffsetRules: TDictionary<string, TList<TOffsetRule>>;
-  OffsetRule: TOffsetRule;
-  OffsetKvp: TPair<String, TList<TOffsetRule>>;
-
-
-
-  procedure AddOffsetRule(aName: string; aOffsetRule: TOffsetRule);
-  var
-    l: TList<TOffsetRule>;
-  begin
-    if not OffsetRules.TryGetValue(aName, l) then
-    begin
-      l := TList<TOffsetRule>.Create;
-      OffsetRules.Add(aName, l);
-    end;
-
-    l.Add(aOffsetRule);
-  end;
-
-
-var
-  KnownPositions: TDictionary<string, TPosition>;
-  i, j: integer;
-  Duplicates: TDictionary<string, string>;
-  ToRemove: TList<string>;
-begin
-//FInput.Clear;
-//FInput.Add('A is at 10606,13707');
-//FInput.Add('B is +17,-161 from A');
-//FInput.Add('C is -91,+60 from D');
-//FInput.Add('E is at 10379,13888');
-//FInput.Add('G is +0,-0 from H');
-//FInput.Add('SHOVEL is between F and C');
-//FInput.Add('F is at 9960,13817');
-//FInput.Add('D is between E and B');
-
-
-  // Static instruction
-  // OffSet instruction
-  // Formula
-
-
-  KnownPositions := TDictionary<string, TPosition>.Create;
-  OffsetRules := TDictionary<string, TList<TOffsetRule>>.Create;
-  Duplicates := TDictionary<string, string>.create;
-  ToRemove := TList<string>.Create;
-
-  DuplicateAt := TDictionary<string, boolean>.Create;
-  for s in FInput do
-  begin
-    Split := SplitString(s, ' ,');
-    if Split[2] = 'at' then // We assume that there are no duplicate's with an at command
-    begin
-      KnownPositions.Add(Split[0], TPosition.Create(Split[3].ToInt64, Split[4].ToInt64));
+      Instruction.Kind := dikFixed;
+      Instruction.ValueX := Split[3].ToInt64;
+      Instruction.ValueY := Split[4].ToInt64;
     end
     else if (Split[4] = 'from') then
     begin
-      OffsetRule := TOffsetRule.Create;
-      OffsetRule.aFrom := Split[5];
-      OffsetRule.aOffset := TPosition.Create(Split[2].Replace('+', '').ToInt64, Split[3].Replace('+', '').ToInt64);
-      AddOffsetRule(Split[0], OffsetRule);
-
-      OffsetRule := TOffsetRule.Create;
-      OffsetRule.aFrom := Split[0];
-      OffsetRule.aOffset := TPosition.Create(-Split[2].Replace('+', '').ToInt64, -Split[3].Replace('+', '').ToInt64);
-      AddOffsetRule(Split[5], OffsetRule);
-
-
+      Instruction.Kind := dikOffset;
+      Instruction.ValueX := Split[2].ToInt64;
+      Instruction.ValueY := Split[3].ToInt64;
+      Instruction.Reference1 := Split[5];
     end
     else if (Split[2] = 'between') then
     begin
-      DuplicateAt.TryAdd(Split[0], true);
-      DuplicateAt.TryAdd(Split[3], true);
-      DuplicateAt.TryAdd(Split[5], true);
-
+      Instruction.Kind := dikBetween;
+      Instruction.Reference1 := Split[3];
+      Instruction.Reference2 := Split[5];
     end;
 
-
-
+    Instructions.Add(Instruction);
   end;
+end;
 
+function TAdventOfCodeDay7.Solve(aLocation: string): string;
+var
+  RelevantInstructions: TList<TDay7Instruction>;
+  ComponentNames: TDictionary<string, Integer>;
+  PendingNames: TQueue<string>;
+  Instruction: TDay7Instruction;
+  Line, CurrentName: string;
+  NameIndex, Row, VariableCount: Integer;
+  Connected: Boolean;
+  MatrixX, MatrixY: TLinearSystemMatrix;
+  SolutionX, SolutionY: TLinearSystemVector;
+  UniqueX, UniqueY: TArray<Boolean>;
 
-  Writeln('Know ', KnownPositions.Count);
-
-  Duplicates.Clear;
-  ToRemove.Clear;
-  for OffsetKvp in OffsetRules do
+  procedure AddComponentName(const aName: string);
   begin
-    for i := 0 to OffsetKvp.Value.Count -2 do
-      for j := i+1 to OffsetKvp.Value.Count -1 do
-        if (OffsetKvp.Value[i].aOffset.x = OffsetKvp.Value[j].aOffset.x) and (OffsetKvp.Value[i].aOffset.y = OffsetKvp.Value[j].aOffset.y)  then
-        begin
-          Writeln(OffsetKvp.Value[i].aFrom , '=', OffsetKvp.Value[j].aFrom);
-          // TODO moet ik iets met die ToRemove? Wat als dit ook nog samenvalt met een andere expressie? Of eerst beter om ook in die andere lijst te zoeken?
-          // Of zou het beter zijn om deze een andere naam te geven om aan te geven dat dit ding verwijderd is. Kan het uberhaupt voorkomen?
-//          ToRemove.Add(OffsetKvp.Key);
-//          Duplicates.Add(OffsetKvp.Value[i].aFrom , OffsetKvp.Value[j].aFrom);
-          if DuplicateAt.ContainsKey(OffsetKvp.Key) then
-            Writeln('OWJEJEJEJE');
-
-
-          if KnownPositions.ContainsKey(OffsetKvp.Value[i].aFrom) then
-            WriteLn('  Know I')
-            // Replace with I
-          else if KnownPositions.ContainsKey(OffsetKvp.Value[j].aFrom) then
-            WriteLn('  Know J')
-            // Replace with J
-          else if OffsetKvp.Value[i].aFrom = 'X' then
-            // Replace with J
-          else
-            // Replace with I
-        end;
-  end;
-
-
-
-
-
-
-
-
-
-
-
-
-  exit;
-
-
-  Bla := TDictionary<string, boolean>.Create;
-  Found := TDictionary<string, TPosition>.Create;
-
-  if CalcPosition('X', '', 0, p) then
-    Result := Format('%d,%d', [p.x, p.y]);
-
-  exit;
-
-  round := 0;
-
-
-  exit;
-
-
-  while true do
-  begin
-    WriteLn('Round: ', round, ' Found: ', Found.Count,' instructionCount: ', FInput.Count);
-    inc(Round);
-
-    for s in FInput do
+    if not ComponentNames.ContainsKey(aName) then
     begin
+      ComponentNames.Add(aName, ComponentNames.Count);
+      PendingNames.Enqueue(aName);
+    end;
+  end;
 
+begin
+  RelevantInstructions := TList<TDay7Instruction>.Create;
+  ComponentNames := TDictionary<string, Integer>.Create;
+  PendingNames := TQueue<string>.Create;
 
+  try
+    AddComponentName(aLocation);
 
-
-      Split := SplitString(s, ' ,');
-
-      if Found.ContainsKey(Split[0]) then
-        Continue;
-
-      if Split[2] = 'at' then
-        Found.Add(Split[0], TPosition.Create(Split[3].ToInt64, Split[4].ToInt64))
-      else if (Split[4] = 'from') then
+    while PendingNames.Count > 0 do
+    begin
+      CurrentName := PendingNames.Dequeue;
+      for Instruction in Instructions do
       begin
-        if Found.TryGetValue(Split[5], p) then
-          Found.Add(Split[0], TPosition.Create(p.x + Split[2].Replace('+', '').ToInt64, p.y + Split[3].Replace('+', '').ToInt64))
-        else if Found.TryGetValue(Split[0], p) then
-          Found.Add(Split[5], TPosition.Create(p.x - Split[2].Replace('+', '').ToInt64, p.y - Split[3].Replace('+', '').ToInt64))
+        Connected := Instruction.Name = CurrentName;
+        if Instruction.Kind <> dikFixed then
+          Connected := Connected or (Instruction.Reference1 = CurrentName);
+        if Instruction.Kind = dikBetween then
+          Connected := Connected or (Instruction.Reference2 = CurrentName);
 
-
-      end
-      else
-      if (Split[2] = 'between') then
-      begin
-        if Found.TryGetValue(Split[3], p1) and Found.TryGetValue(Split[5], p2) then
+        if Connected then
         begin
-          if odd(p2.x - p1.x)  then
-            WriteLn('OwjeeX');
-          if odd(p2.y - p1.y)  then
-            WriteLn('OwjeeY');
-
-
-          Found.Add(Split[0], TPosition.Create(p1.x + Trunc((p2.x - p1.x) / 2), p1.Y + Trunc((p2.y - p1.y) / 2)))
-        end
-//        else if Split[5] = aTo then
-//
-//
-////        Found.TryGetValue(Split[0], p1) and Found.TryGetValue(Split[3], p2) then
-//          WriteLn('x')
-//        else if Split[3] = aTo then
-//
-////        if Found.TryGetValue(Split[0], p1) and Found.TryGetValue(Split[5], p2) then
-//          WriteLn('x2');
-
-
-
+          AddComponentName(Instruction.Name);
+          if Instruction.Kind <> dikFixed then
+            AddComponentName(Instruction.Reference1);
+          if Instruction.Kind = dikBetween then
+            AddComponentName(Instruction.Reference2);
+        end;
       end;
-
-
-
-
-      if (Split[0] = 'X') and Found.TryGetValue('X', p) then
-      begin
-        Result := Format('%d,%d', [p.x, p.y]);
-        exit
-      end;
-
-
-
-
-
-
-
-
     end;
 
+    for Instruction in Instructions do
+      if ComponentNames.ContainsKey(Instruction.Name) then
+        RelevantInstructions.Add(Instruction);
 
+    VariableCount := ComponentNames.Count;
+
+    SetLength(MatrixX, RelevantInstructions.Count);
+    SetLength(MatrixY, RelevantInstructions.Count);
+    for Row := 0 to RelevantInstructions.Count - 1 do
+    begin
+      SetLength(MatrixX[Row], VariableCount + 1);
+      SetLength(MatrixY[Row], VariableCount + 1);
+      Instruction := RelevantInstructions[Row];
+
+      case Instruction.Kind of
+        dikFixed:
+          begin
+            NameIndex := ComponentNames[Instruction.Name];
+            MatrixX[Row][NameIndex] := 1;
+            MatrixY[Row][NameIndex] := 1;
+
+            MatrixX[Row][VariableCount] := Instruction.ValueX;
+            MatrixY[Row][VariableCount] := Instruction.ValueY;
+          end;
+        dikOffset:
+          begin
+            NameIndex := ComponentNames[Instruction.Name];
+            MatrixX[Row][NameIndex] := MatrixX[Row][NameIndex] + 1;
+            MatrixY[Row][NameIndex] := MatrixY[Row][NameIndex] + 1;
+
+            NameIndex := ComponentNames[Instruction.Reference1];
+            MatrixX[Row][NameIndex] := MatrixX[Row][NameIndex] - 1;
+            MatrixY[Row][NameIndex] := MatrixY[Row][NameIndex] - 1;
+
+            MatrixX[Row][VariableCount] := Instruction.ValueX;
+            MatrixY[Row][VariableCount] := Instruction.ValueY;
+          end;
+        dikBetween:
+          begin
+            NameIndex := ComponentNames[Instruction.Name];
+            MatrixX[Row][NameIndex] := MatrixX[Row][NameIndex] + 2;
+            MatrixY[Row][NameIndex] := MatrixY[Row][NameIndex] + 2;
+
+            NameIndex := ComponentNames[Instruction.Reference1];
+            MatrixX[Row][NameIndex] := MatrixX[Row][NameIndex] - 1;
+            MatrixY[Row][NameIndex] := MatrixY[Row][NameIndex] - 1;
+
+            NameIndex := ComponentNames[Instruction.Reference2];
+            MatrixX[Row][NameIndex] := MatrixX[Row][NameIndex] - 1;
+            MatrixY[Row][NameIndex] := MatrixY[Row][NameIndex] - 1;
+          end;
+      end;
+    end;
+
+    TLinearSystemSolver.Solve(MatrixX, SolutionX, UniqueX);
+    TLinearSystemSolver.Solve(MatrixY, SolutionY, UniqueY);
+
+    NameIndex := ComponentNames[aLocation];
+    Result := Format('%d,%d', [Round(SolutionX[NameIndex]), Round(SolutionY[NameIndex])]);
+  finally
+    PendingNames.Free;
+    ComponentNames.Free;
+    RelevantInstructions.Free;
   end;
+end;
+
+function TAdventOfCodeDay7.SolveA: Variant;
+begin
+  Result := Solve('SHOVEL');
+end;
+
+function TAdventOfCodeDay7.SolveB: Variant;
+begin
+  Result := Solve('X');
 end;
 {$ENDREGION}
 
