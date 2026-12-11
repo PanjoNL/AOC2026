@@ -115,6 +115,44 @@ type
     function SolveB: Variant; override;
   end;
 
+  TAdventOfCodeDay9 = class(TAdventOfCode)
+  protected
+    procedure BeforeSolve; override;
+    procedure AfterSolve; override;
+
+    function SolveA: Variant; override;
+    function SolveB: Variant; override;
+  end;
+
+  TAdventOfCodeDay10 = class(TAdventOfCode)
+  private
+    ResultA, ResultB: int64;
+  protected
+    procedure BeforeSolve; override;
+
+    function SolveA: Variant; override;
+    function SolveB: Variant; override;
+  end;
+
+  TEvaluation = (None, LessThen, GreaterThen);
+  TProgramLine = record
+    AddValue: Boolean;
+    Value: int64;
+    Evaluation: TEvaluation;
+    EvaluationValue: int64;
+  end;
+
+  TAdventOfCodeDay11 = class(TAdventOfCode)
+  private
+    FProgram: TList<TProgramLine>;
+  protected
+    procedure BeforeSolve; override;
+    procedure AfterSolve; override;
+
+    function SolveA: Variant; override;
+    function SolveB: Variant; override;
+  end;
+
   TAdventOfCodeDay = class(TAdventOfCode)
   protected
     procedure BeforeSolve; override;
@@ -787,7 +825,7 @@ var
   ComponentNames: TDictionary<string, Integer>;
   PendingNames: TQueue<string>;
   Instruction: TDay7Instruction;
-  Line, CurrentName: string;
+  CurrentName: string;
   NameIndex, Row, VariableCount: Integer;
   Connected: Boolean;
   MatrixX, MatrixY: TLinearSystemMatrix;
@@ -966,6 +1004,1204 @@ begin
 end;
 {$ENDREGION}
 
+{$REGION 'TAdventOfCodeDay9'}
+procedure TAdventOfCodeDay9.AfterSolve;
+begin
+//
+end;
+
+procedure TAdventOfCodeDay9.BeforeSolve;
+begin
+//
+end;
+
+type
+  TTraceState = (unKwon, CanConnect, Blocked);
+  TConnectionKind = (Obstruction, Empty, Vertical, Horizontal, BelowRight, BelowLeft, AboveRight, AboveLeft);
+  TConnectionInfo = record
+    ConnectionKind: TConnectionKind;
+    tile: char;
+    Cost: integer;
+    SupportedConnections: TAOCDirections;
+  end;
+
+
+
+const
+  ConnectionInfos: array[TConnectionKind] of TConnectionInfo =
+  (
+    (ConnectionKind: Empty;       tile: '#'; cost: -1; SupportedConnections: []),
+    (ConnectionKind: Obstruction; tile: '.'; cost: -1; SupportedConnections: []),
+    (ConnectionKind: Vertical;    tile: '|'; cost: 2;  SupportedConnections: [South, North]),
+    (ConnectionKind: Horizontal;  tile: '-'; cost: 3;  SupportedConnections: [East, West]),
+    (ConnectionKind: BelowRight;  tile: 'F'; cost: 5;  SupportedConnections: [South, East]),
+    (ConnectionKind: BelowLeft;   tile: '7'; cost: 7;  SupportedConnections: [South, West]) ,
+    (ConnectionKind: AboveRight;  tile: 'L'; cost: 11; SupportedConnections: [North, East]),
+    (ConnectionKind: AboveLeft;   tile: 'J'; cost: 13; SupportedConnections: [North, West])
+  );
+
+
+function TAdventOfCodeDay9.SolveA: Variant;
+var
+  Grid: TAocGrid<Char>;
+
+  function GetTraceState(aPosition: TPosition; aConnections, aBlockers: String): TTraceState;
+  var
+    CurState: char;
+  begin
+    if not Grid.TryGetValue(aPosition, CurState) then
+      Exit(TTraceState.Blocked);
+
+    if aBlockers.Contains(CurState) or (CurState = '#') then
+      Exit(TTraceState.Blocked);
+
+    if aConnections.Contains(CurState) then
+      Exit(TTraceState.CanConnect);
+
+    if CurState = '.' then
+      Exit(TTraceState.unKwon);
+
+
+
+
+    WriteLn('Wow');
+    Assert(false);
+
+
+
+
+  end;
+
+var
+  DidPlaceComponents: Boolean;
+  Kvp: TPair<TPosition, char>;
+  LeftState, UpState, RightState, DownState: TTraceState;
+  Cost: int64;
+begin
+  Exit(null);
+
+  Grid := TAocGridHelper.CreateCharGrid(FInput);
+
+
+  DidPlaceComponents := True;
+  While DidPlaceComponents do
+  begin
+    DidPlaceComponents := False;
+
+    for kvp in Grid do
+    begin
+      if kvp.Value <> '.' then
+        Continue;
+
+
+
+      LeftState := GetTraceState(Kvp.Key.Clone.ApplyDirection(TAOCDirection.West), '-FL', '|7J');
+      RightState := GetTraceState(Kvp.Key.Clone.ApplyDirection(TAOCDirection.East), '-7J', '|FL');
+
+      UpState := GetTraceState(Kvp.Key.Clone.ApplyDirection(TAOCDirection.North), '|F7', '-LJ');
+      DownState := GetTraceState(Kvp.Key.Clone.ApplyDirection(TAOCDirection.South), '|LJ', '-F7');
+
+//      if (LeftState = Blocked) and (UpState = Blocked) and (DownState <> Blocked) and (RightState <> Blocked) then
+      if ((DownState = CanConnect) and (RightState = CanConnect)) or ((UpState = Blocked) and (LeftState = blocked)) then
+      begin
+        Grid.SetData(kvp.Key, 'F');
+        DidPlaceComponents := True;
+        continue;
+      end;
+
+      if ((DownState = CanConnect) and (LeftState = CanConnect))  or ((UpState = Blocked) and (RightState = blocked)) then
+      begin
+        Grid.SetData(kvp.Key, '7');
+        DidPlaceComponents := True;
+        continue;
+      end;
+
+      if ((UpState = CanConnect) and (RightState = CanConnect))  or ((DownState = Blocked) and (LeftState = blocked)) then
+      begin
+        Grid.SetData(kvp.Key, 'L');
+        DidPlaceComponents := True;
+        continue;
+      end;
+
+//      if (LeftState <> Blocked) and {(UpState <> Blocked) and} (DownState = Blocked) and (RightState = Blocked) then
+      if ((UpState = CanConnect) and (LeftState = CanConnect))  or ((DownState = Blocked) and (RightState = blocked))then
+      begin
+        Grid.SetData(kvp.Key, 'J');
+        DidPlaceComponents := True;
+        continue;
+      end;
+
+      if ((UpState = CanConnect) and (DownState = CanConnect)) or ((LeftState = Blocked) and (RightState = Blocked)) then
+      begin
+        Grid.SetData(kvp.Key, '|');
+        DidPlaceComponents := True;
+        continue;
+      end;
+
+      if ((LeftState = CanConnect) and (RightState = CanConnect)) or  ((UpState = Blocked) and (DownState = Blocked))  then
+      begin
+        Grid.SetData(kvp.Key, '-');
+        DidPlaceComponents := True;
+        continue;
+      end;
+
+
+
+    end;
+  end;
+
+  Grid.PrintToDebug;
+
+  Result := 0;
+  for kvp in Grid do
+  begin
+    case IndexStr(kvp.Value, ['.', '#', '|', '-', 'F', '7', 'L', 'J']) of
+      0,1: cost := 0;
+      2: cost := 2;
+      3: cost := 3;
+      4: cost := 5;
+      5: cost := 7;
+      6: cost := 11;
+      7: cost := 13;
+    else
+      Assert(false, kvp.Value);
+    end;
+
+    result := result + cost * (1 + kvp.key.y + 1000 * Kvp.key.x);
+
+
+  end;
+
+
+
+
+end;
+
+type TTraceStates = set of TTraceState;
+function TAdventOfCodeDay9.SolveB: Variant;
+var
+  Grid: TAocGrid<Char>;
+  PathLength: integer;
+
+  function _TMPGetConnectionByChar(aChar: char): TConnectionInfo;
+  var
+    ConnectionInfo: TConnectionInfo;
+  begin
+    for ConnectionInfo in ConnectionInfos do
+      if ConnectionInfo.tile = aChar then
+        Exit(ConnectionInfo);
+
+    Assert(False);
+  end;
+
+
+
+  function GetTraceState(aPosition: TPosition; aConnections, aBlockers: String): TTraceState;
+  var
+    CurState: char;
+  begin
+    if not Grid.TryGetValue(aPosition, CurState) then
+      Exit(TTraceState.Blocked);
+
+    if aBlockers.Contains(CurState) or (CurState = '#') then
+      Exit(TTraceState.Blocked);
+
+    if aConnections.Contains(CurState) then
+      Exit(TTraceState.CanConnect);
+
+    if CurState = '.' then
+      Exit(TTraceState.unKwon);
+
+    WriteLn('Wow');
+    Assert(false);
+  end;
+
+
+  function GetConnectionInfoByActiveConnections(aConnections: TAOCDirections): TConnectionInfo;
+   var
+    ConnectionInfo: TConnectionInfo;
+  begin
+    for ConnectionInfo in ConnectionInfos do
+      if ConnectionInfo.SupportedConnections = aConnections then
+        Exit(ConnectionInfo);
+
+    Assert(False)
+
+  end;
+
+
+  function GetActiveConnections2(aPosition: TPosition; out aCanConnectTo: TAOCDirections): integer;
+
+    procedure _Check(aDirection: TAOCDirection);
+    var
+      C: char;
+      ConnectionInfo: TConnectionInfo;
+    begin
+      if not Grid.TryGetValue(aPosition.Clone.ApplyDirection(aDirection), c) then
+        Exit;
+
+      ConnectionInfo := _TMPGetConnectionByChar(c);
+      if RotateDirection(aDirection, 2) in ConnectionInfo.SupportedConnections then
+      begin
+        inc(Result);
+        Include(aCanConnectTo, aDirection);
+      end;
+    end;
+
+  begin
+    Result := 0;
+    aCanConnectTo := [];
+
+    _Check(North);
+    _Check(East);
+    _Check(South);
+    _Check(West);
+  end;
+
+
+  function GetActiveConnections(aPosition: TPosition): integer;
+  var
+    LeftState, UpState, RightState, DownState: TTraceState;
+    tmp: TAocDirections;
+  begin
+    LeftState := GetTraceState(aPosition.Clone.ApplyDirection(TAOCDirection.West), '-FL', '|7J');
+    RightState := GetTraceState(aPosition.Clone.ApplyDirection(TAOCDirection.East), '-7J', '|FL');
+
+    UpState := GetTraceState(aPosition.Clone.ApplyDirection(TAOCDirection.North), '|F7', '-LJ');
+    DownState := GetTraceState(aPosition.Clone.ApplyDirection(TAOCDirection.South), '|LJ', '-F7');
+
+
+    Result := 0;
+    if LeftState = CanConnect then
+      inc(Result);
+    if RightState = CanConnect then
+      inc(Result);
+    if UpState = CanConnect then
+      inc(Result);
+    if DownState = CanConnect then
+      inc(Result);
+
+    Assert(Result = GetActiveConnections2(aPosition, tmp))
+
+  end;
+
+  function HasExactlyOneBit(aInt: Integer): Boolean;
+  begin
+    Result := (aInt <> 0) and ((aInt and (aInt - 1)) = 0);
+  end;
+
+  function GetPossibleConnections(aPosition: TPosition; canConnectToUnkown: boolean = false): string;
+  var
+    LeftState, UpState, RightState, DownState: TTraceState;
+    CanConnectTo: TTraceStates;
+    BlockedCount: integer;
+  begin
+      LeftState := GetTraceState(aPosition.Clone.ApplyDirection(TAOCDirection.West), '-FL', '|7J');
+      RightState := GetTraceState(aPosition.Clone.ApplyDirection(TAOCDirection.East), '-7J', '|FL');
+
+      UpState := GetTraceState(aPosition.Clone.ApplyDirection(TAOCDirection.North), '|F7', '-LJ');
+      DownState := GetTraceState(aPosition.Clone.ApplyDirection(TAOCDirection.South), '|LJ', '-F7');
+
+      CanConnectTo := [CanConnect];
+//      if canConnectToUnkown then
+//        CanConnectTo := CanConnectTo + [TTraceState.unKwon];
+
+      Result := '';
+
+      BlockedCount := 0;
+      if LeftState = Blocked then
+        inc(BlockedCount);
+      if RightState = Blocked then
+        inc(BlockedCount);
+      if UpState = Blocked then
+        inc(BlockedCount);
+      if DownState = Blocked then
+        inc(BlockedCount);
+
+      if BlockedCount >=3 then
+        exit;
+
+      if ((DownState in CanConnectTo) and (RightState in CanConnectTo)) or ((UpState = Blocked) and (LeftState = blocked)) then
+        Result := Result + 'F';
+
+      if ((DownState in CanConnectTo) and (LeftState in CanConnectTo)) or ((UpState = Blocked) and (RightState = blocked)) then
+        Result := Result + '7';
+
+      if ((UpState in CanConnectTo) and (RightState in CanConnectTo)) or ((DownState = Blocked) and (LeftState = blocked)) then
+        Result := Result + 'L';
+
+      if ((UpState in CanConnectTo) and (LeftState in CanConnectTo)) or ((DownState = Blocked) and (RightState = blocked))then
+        Result := Result + 'J';
+
+      if ((UpState in CanConnectTo) and (DownState in CanConnectTo)) or ((LeftState = Blocked) and (RightState = Blocked)) then
+        Result := Result + '|';
+
+      if ((LeftState in CanConnectTo) and (RightState in CanConnectTo)) or  ((UpState = Blocked) and (DownState = Blocked))  then
+        Result := Result + '-';
+  end;
+
+  function GetPossibleConnections2(aPosition: TPosition; canConnectToUnkown: boolean = false): string;
+  var
+    LeftState, UpState, RightState, DownState: TTraceState;
+    CanConnectTo: TTraceStates;
+    BlockedCount: integer;
+  begin
+      LeftState := GetTraceState(aPosition.Clone.ApplyDirection(TAOCDirection.West), '-FL', '|7J');
+      RightState := GetTraceState(aPosition.Clone.ApplyDirection(TAOCDirection.East), '-7J', '|FL');
+
+      UpState := GetTraceState(aPosition.Clone.ApplyDirection(TAOCDirection.North), '|F7', '-LJ');
+      DownState := GetTraceState(aPosition.Clone.ApplyDirection(TAOCDirection.South), '|LJ', '-F7');
+
+      CanConnectTo := [CanConnect];
+      if canConnectToUnkown then
+        CanConnectTo := CanConnectTo + [TTraceState.unKwon];
+
+      Result := '';
+
+      BlockedCount := 0;
+      if LeftState = CanConnect then
+        inc(BlockedCount);
+      if RightState = CanConnect then
+        inc(BlockedCount);
+      if UpState = CanConnect then
+        inc(BlockedCount);
+      if DownState = CanConnect then
+        inc(BlockedCount);
+
+//      if BlockedCount >=3 then
+//        exit;
+
+      if BlockedCount = 0 then
+        Exit;
+
+
+      if BlockedCount <> 1 then
+      begin
+        WriteLn('ShoudBeForced');
+        Assert(Grid.GetValue(aPosition) = '.');
+        Grid.SetData(aPosition, '@');
+        Grid.PrintToDebug;
+        Assert(False);
+
+      end;
+
+      Result := '';
+      if LeftState = CanConnect then
+      begin
+        if RightState <> Blocked then
+          Result := Result + '-';
+        if DownState <> Blocked then
+          Result := Result + '7';
+        if UpState <> Blocked then
+          Result := Result + 'J';
+      end;
+
+      if RightState = CanConnect then
+      begin
+        if LeftState <> Blocked then
+          Result := Result + '-';
+        if DownState <> Blocked then
+          Result := Result + 'F';
+        if UpState <> Blocked then
+          Result := Result + 'L';
+      end;
+
+      if UpState = CanConnect then
+      begin
+        if DownState <> Blocked then
+          Result := Result + '|';
+        if LeftState <> Blocked then
+          Result := Result + 'J';
+        if RightState <> Blocked then
+          Result := Result + 'L';
+      end;
+
+      if DownState = CanConnect then
+      begin
+        if UpState <> Blocked then
+          Result := Result + '|';
+        if LeftState <> Blocked then
+          Result := Result + '7';
+        if RightState <> Blocked then
+          Result := Result + 'F';
+
+      end;
+
+  end;
+
+  procedure FindKnowPositions;
+  var
+    DidPlaceComponents: Boolean;
+    Kvp: TPair<TPosition, char>;
+    PossibleConnections: string;
+  begin
+    DidPlaceComponents := True;
+    While DidPlaceComponents do
+    begin
+      DidPlaceComponents := False;
+
+      for kvp in Grid do
+      begin
+        if kvp.Value <> '.' then
+          Continue;
+
+        PossibleConnections := GetPossibleConnections(kvp.key);
+        if Length(PossibleConnections) = 1 then
+        begin
+          Grid.SetData(Kvp.Key, PossibleConnections[1]);
+          DidPlaceComponents := True;
+        end;
+      end;
+    end;
+  end;
+
+  function IsLoop(aStartPos: TPosition): Boolean;
+  var
+    Seen: TDictionary<int64, boolean>;
+    CurrentPos, PrevPos, NextPos: TPosition;
+    dir: TAocDirection;
+    SupportedDirs: TAOCDirections;
+    Segment: Char;
+  begin
+    // Todo rekening houden houden met een volledige loop
+
+    Seen := TDictionary<int64, boolean>.Create;
+    try
+//      WriteLn('CheckLoop ', aStartPos.x, ',', aStartPos.Y);
+//      Grid.PrintToDebug;
+
+
+      CurrentPos := aStartPos;
+      PrevPos := aStartPos.Clone;
+
+      while true do
+      begin
+        if Seen.ContainsKey(CurrentPos.CacheKey) then
+        begin
+          if Seen.Count = PathLength then // Niet heel zeker of dit nodig is
+            Exit(False);
+          Exit(True);
+        end;
+        Seen.Add(CurrentPos.CacheKey, True);
+
+        Segment := Grid.GetValue(CurrentPos);
+        if Segment = '.' then
+          Exit(False);
+
+        case IndexStr(Segment, ['F', '7', 'L', 'J', '-', '|']) of
+          0: SupportedDirs := [South, East];
+          1: SupportedDirs := [South, West];
+          2: SupportedDirs := [North, East];
+          3: SupportedDirs := [North, West];
+          4: SupportedDirs := [East, West];
+          5: SupportedDirs := [South, North];
+        else
+          begin
+            Grid.PrintToDebug;
+            Assert(false, 'Segment ' + Segment + ' Was not expected');
+          end;
+        end;
+
+        NextPos := CurrentPos.Clone;
+        for dir in SupportedDirs do
+        begin
+          NextPos := CurrentPos.Clone.ApplyDirection(dir);
+          if (NextPos.x <> PrevPos.x) or (NextPos.y <> PrevPos.y) then
+            Break;
+        end;
+
+        Assert((NextPos.x <> CurrentPos.x) or (NextPos.y <> CurrentPos.y));
+
+        PrevPos := CurrentPos;
+        CurrentPos := NextPos;
+      end;
+    finally
+      Seen.Free;
+    end;
+
+  end;
+
+  procedure FindPossibleConnections(aDebug: boolean = false);
+  var
+    kvp: TPair<TPosition, char>;
+    Calculated, Possible, Bla: string;
+    c, tmpSegment: char;
+    tmpDir: TPosition;
+    dir: TAOCDirection ;
+    SupportedDirs, Connections: TAOCDirections;
+    PosToCheck: TPosition;
+    ActiveConnections: integer;
+  begin
+    for kvp in Grid do
+    begin
+      if kvp.Value <> '.' then
+        continue;
+
+      ActiveConnections := GetActiveConnections2(kvp.Key, Connections);
+      Assert(ActiveConnections < 3);
+
+      if ActiveConnections = 0 then
+        Continue;
+
+      if ActiveConnections = 2 then
+      begin
+//        Possible := GetPossibleConnections(kvp.Key);
+//        Assert(Length(Possible) = 1);
+//        Grid.SetData(kvp.Key, Possible[1]);
+        Grid.SetData(kvp.Key, GetConnectionInfoByActiveConnections(Connections).tile);
+        Continue;
+//        Exit;
+      end;
+
+      Possible := GetPossibleConnections2(kvp.Key);
+      Calculated := Possible;
+      for c in Possible do
+      begin
+        case IndexStr(c, ['F', '7', 'L', 'J', '-', '|']) of
+          0: SupportedDirs := [South, East];
+          1: SupportedDirs := [South, West];
+          2: SupportedDirs := [North, East];
+          3: SupportedDirs := [North, West];
+          4: SupportedDirs := [East, West];
+          5: SupportedDirs := [South, North];
+        else
+          Assert(false, 'Segment ' + c + ' Was not expected');
+        end;
+
+        PosToCheck := kvp.Key.Clone;
+        Grid.SetData(kvp.Key, c);
+        for dir in SupportedDirs do
+        begin
+          tmpDir := kvp.Key.Clone.ApplyDirection(dir);
+          if Grid.TryGetValue(tmpDir, tmpSegment) and (tmpSegment = '.') then
+          begin
+            PosToCheck := tmpDir;
+            break;
+          end;
+        end;
+
+        Assert((PosToCheck.x <> kvp.Key.x) or (PosToCheck.y <> kvp.Key.y));
+
+        ActiveConnections := GetActiveConnections(PosToCheck);
+        if ActiveConnections >= 3 then
+        begin
+          Grid.SetData(PosToCheck, '!');
+          Grid.PrintToDebug;
+          Assert(False);
+        end;
+
+        if ActiveConnections < 2 then
+        begin
+//          Calculated := 'XXXXXXXXXXXX';
+          Grid.SetData(kvp.Key, '.');
+          Continue;
+          //          break;
+        end;
+
+        Bla := GetPossibleConnections(PosToCheck);
+        Assert(Length(Bla) = 1);
+
+        Grid.SetData(PosToCheck, bla[1]);
+        if IsLoop(kvp.Key) then
+        begin
+          Calculated := Calculated.Replace(c, '');
+        end;
+
+        Grid.SetData(PosToCheck, '.');
+        Grid.SetData(kvp.Key, '.');
+      end;
+
+      if Length(Calculated) = 1 then
+      begin
+        Grid.SetData(kvp.Key, Calculated[1]);
+        exit;
+      end;
+
+
+
+    end;
+
+  end;
+
+
+var
+  DidPlaceComponents: Boolean;
+  Kvp: TPair<TPosition, char>;
+  PossibleConnections: string;
+  Cost: int64;
+  NeedsCalc: Boolean;
+  Dots, prevDots: integer;
+begin
+
+  Grid := TAocGridHelper.CreateCharGrid(FInput);
+
+  FindKnowPositions;
+
+  PathLength := 0;
+  DOts := 0;
+  for kvp in Grid do
+    if Kvp.Value <> '#' then
+    begin
+      inc(PathLength);
+      if Kvp.Value = '.' then
+        Inc(Dots);
+    end;
+
+  NeedsCalc := True;
+  While NeedsCalc do
+  begin
+    FindPossibleConnections;
+    FindKnowPositions;
+
+    NeedsCalc := False;
+    PrevDots := Dots;
+    Dots := 0;
+    for kvp in Grid do
+      if kvp.Value = '.' then
+      begin
+        inc(dots);
+        NeedsCalc := True;
+      end;
+
+    if Dots = prevDots then
+    begin
+      Writeln('Stuck, dots ', Dots);
+      FindPossibleConnections(true);
+      Grid.PrintToDebug;
+      Break;
+    end;
+  end;
+
+
+
+
+
+
+
+//  WriteLn('Unknown: ', UnkownCount);
+
+  Grid.PrintToDebug;
+
+//  Writeln('');
+//  WriteLn('Filling');
+//
+//  if not FillGrid(TPosition.Create(0, 0), TPosition.Create(0, 0), Dots, True) then
+//    Writeln('Fill failed');
+
+//  Writeln('');
+//  Grid.PrintToDebug;
+
+  Result := 0;
+  for kvp in Grid do
+  begin
+    case IndexStr(kvp.Value, ['.', '#', '|', '-', 'F', '7', 'L', 'J']) of
+//      0: Assert(false);
+      0,1: cost := 0;
+      2: cost := 2;
+      3: cost := 3;
+      4: cost := 5;
+      5: cost := 7;
+      6: cost := 11;
+      7: cost := 13;
+    else
+      Assert(false, kvp.Value);
+    end;
+
+    result := result + cost * (1 + kvp.key.y + 1000 * Kvp.key.x);
+
+
+  end;
+
+
+
+
+end;
+{$ENDREGION}
+
+{$REGION 'TAdventOfCodeDay10'}
+
+type
+  TLookupWork = record Position: TPosition; Steps: integer end;
+
+type TWork2 = record
+  Robots: Array of TPosition;
+  Steps: integer;
+  XPositions,
+  YPositions,
+  CacheKey: int64;
+
+
+end;
+
+procedure TAdventOfCodeDay10.BeforeSolve;
+
+  procedure Solve(aLines: TStringList);
+  const
+    StepMask: integer = 32767;
+    XOffsets: Array[TAOCDirection] of integer = (0, 1, 0, -1, 0);
+    YOffsets: Array[TAOCDirection] of integer = (-1, 0, 1, 0, 0);
+
+
+  var
+    Grid: TAocGrid<Char>;
+    InputRobots, Shelters: TList<TPosition>;
+    kvp: TPair<TPosition, Char>;
+    Work: PriorityQueue<integer, TWork2>;
+    CurrentWork, NextWork: TWork2;
+    Robot, tmpPosition: TPosition;
+    dir: TAOCDirection;
+    c: char;
+    Seen: TDictionary<int64, boolean>;
+    iets, i: integer;
+    Key: string;
+    AllOnShelter: boolean;
+    Dirs: TAOCDirections;
+//    StepsToShelter: TDictionary<Int64, integer>;
+    LookupQueue: TQueue<TLookupWork>;
+    NextLookupWork, LookupWork: TLookupWork;
+    LookupGrid: TAocGrid<integer>;
+    CellId, TotalSteps, MaskSize, Mask, LookupValue, GridWidth, GridHeight, x, y: integer;
+    CacheKey: int64;
+
+  begin
+    Grid := TAocGridHelper.CreateCharGrid(aLines);
+    LookupGrid := TAocStaticGrid<integer>.Create(Grid.MaxX, Grid.MaxY);
+    InputRobots := TList<TPosition>.Create;
+    Shelters := TList<TPosition>.Create;
+    LookupQueue := TQueue<TLookupWork>.Create;
+    Seen := TDictionary<int64, boolean>.Create;
+
+    try
+      for kvp in Grid do
+      begin
+        if kvp.Value = '@' then
+          InputRobots.Add(kvp.Key);
+        if kvp.Value = 'S' then
+          Shelters.Add(kvp.key);
+      end;
+
+      GridWidth := (Grid.MaxX - 1) div (InputRobots.Count ) - 1;
+      GridHeight := Grid.MaxY - 2;
+
+
+      for Robot in Shelters do
+      begin
+        LookupWork.Position := Robot;
+        LookupWork.Steps := 0;
+        LookupQueue.Enqueue(LookupWork);
+        CellId := 1;
+
+        while LookupQueue.Count > 0 do
+        begin
+          LookupWork := LookupQueue.Dequeue;
+
+          if LookupGrid.GetValue(LookupWork.Position) <> 0 then
+            Continue;
+
+          LookupGrid.SetData(LookupWork.Position, (CellId shl 16) + LookupWork.Steps);
+          Inc(CellId);
+
+          for dir in [north, east, south, west] do
+          begin
+            tmpPosition := LookupWork.Position.Clone.ApplyDirection(dir);
+
+            if Grid.TryGetValue(tmpPosition, c) then
+            begin
+              if (c = '#') then
+                Continue;
+
+              NextLookupWork.Position := tmpPosition;
+              NextLookupWork.Steps := LookupWork.Steps + 1;
+              LookupQueue.Enqueue(NextLookupWork);
+            end;
+          end;
+        end;
+      end;
+
+      totalSteps := 0;
+      for Robot in InputRobots do
+        inc(totalSteps, LookupGrid.GetValue(Robot) and StepMask) ;
+
+      ResultA := ResultA * totalSteps;
+
+      MaskSize := 64 div InputRobots.Count;
+      Mask := (1 shl MaskSize) -1;
+
+      Work := PriorityQueue<integer, TWork2>.Create;
+
+      SetLength(CurrentWork.Robots, InputRobots.Count);
+      CurrentWork.XPositions := 0;
+      CurrentWork.YPositions := 0;
+      for i := 0 to InputRobots.Count - 1 do
+      begin
+        CurrentWork.Robots[i] := InputRobots[i];
+        CurrentWork.XPositions := (CurrentWork.XPositions shl MaskSize) + InputRobots[i].X - (i * (GridWidth + 1)) - 1;
+        CurrentWork.YPositions := (CurrentWork.YPositions shl MaskSize) + InputRobots[i].Y - 1;
+      end;
+
+      CurrentWork.Steps := 0;
+      CurrentWork.CacheKey:= 0;
+      Work.Enqueue(0, CurrentWork);
+
+      while Work.Count > 0 do
+      begin
+        CurrentWork := Work.Dequeue;
+
+        if not Seen.TryAdd(CurrentWork.CacheKey, True) then
+          Continue;
+
+        Dirs := [];
+        for i := 0 to InputRobots.Count -1 do
+//        for Robot in CurrentWork.Robots do
+        begin
+          Robot := CurrentWork.Robots[i];
+          x := (1 + (GridWidth + 1) * i) + (CurrentWork.XPositions shr (MaskSize * (InputRobots.Count - i-1))) and mask;
+
+          Assert(Robot.X = x);
+
+          for dir in [north, east, south, west] do
+          begin
+            if dir in  Dirs then
+              continue;
+
+            tmpPosition := Robot.Clone.ApplyDirection(dir);
+            if LookupGrid.GetValue(tmpPosition) > 0 then
+              Dirs := Dirs + [dir];
+          end;
+        end;
+
+        for dir in Dirs do
+        begin
+          CacheKey := 0;
+          SetLength(NextWork.Robots, InputRobots.Count);
+          NextWork.XPositions := 0;
+          NextWork.YPositions := 0;
+
+          iets := 0;
+          for i := 0 to InputRobots.Count -1 do
+          begin
+            tmpPosition := CurrentWork.Robots[i].Clone.ApplyDirection(dir);
+
+            LookupValue := LookupGrid.GetValue(tmpPosition);
+            if LookupValue = 0 then
+            begin
+              tmpPosition := CurrentWork.Robots[i].Clone;
+              LookupValue := LookupGrid.GetValue(tmpPosition);
+            end;
+
+
+
+            NextWork.Robots[i] := tmpPosition;
+            iets := Max(iets, LookupValue and StepMask);
+
+            NextWork.XPositions :=(NextWork.XPositions shl MaskSize) + tmpPosition.X - (i * (GridWidth + 1)) - 1;
+            NextWork.YPositions := (NextWork.YPositions shl MaskSize) + tmpPosition.Y - 1;
+
+
+            CacheKey := (CacheKey shl MaskSize) + (LookupValue shr 16);
+
+          end;
+
+          if Iets = 0 then
+          begin
+            ResultB := ResultB * NextWork.Steps;
+
+            Exit;
+
+          end;
+
+          NextWork.Steps := CurrentWork.Steps + 1;
+          NextWork.CacheKey := CacheKey;
+          Work.Enqueue(NextWork.Steps + iets, NextWork);
+
+        end;
+
+        SetLength(CurrentWork.Robots, 0);
+    end;
+    finally
+      LookupGrid.Free;
+      Grid.free;
+      InputRobots.Free;
+      Shelters.Free;
+      LookupQueue.Free;
+      Seen.Free;
+    end;
+  end;
+
+var
+  i: integer;
+  Lines: TStringList;
+begin
+
+  ResultA := 1;
+  ResultB := 1;
+  Lines := TStringList.Create;
+
+  for i := 0 to FInput.Count-1 do
+  begin
+    if FInput[i] = '' then
+    begin
+      Solve(Lines);
+      Lines.Clear;
+      Continue;
+    end;
+
+    Lines.Add(FInput[i]);
+  end;
+
+  if Lines.Count > 0 then
+    Solve(Lines);
+
+  Lines.Free;
+end;
+
+
+function TAdventOfCodeDay10.SolveA: Variant;
+begin
+  result := ResultA;
+end;
+
+function TAdventOfCodeDay10.SolveB: Variant;
+begin
+  Result := ResultB;
+end;
+{$ENDREGION}
+
+{$REGION 'TAdventOfCodeDay11'}
+procedure TAdventOfCodeDay11.AfterSolve;
+begin
+  FProgram.Free;
+end;
+
+procedure TAdventOfCodeDay11.BeforeSolve;
+var
+  i: integer;
+  ProgramLine: TProgramLine;
+  Split: TSTringDynArray;
+begin
+  FProgram := TList<TProgramLine>.Create;
+
+  for i := 0 to FInput.Count -1 do
+  begin
+    Split := SplitString(FInput[i], ' ');
+
+    ProgramLine.AddValue := Split[3] = '+';
+    if ProgramLine.AddValue then
+      ProgramLine.Value := Split[4].ToInt64
+    else
+      ProgramLine.Value := Split[2].ToInt64;
+
+    ProgramLine.Evaluation := TEvaluation.None;
+    if Length(Split)  > 5 then
+    begin
+      ProgramLine.EvaluationValue := Split[8].ToInt64;
+      if Split[7] = '>' then
+        ProgramLine.Evaluation := TEvaluation.GreaterThen
+      else
+        ProgramLine.Evaluation := TEvaluation.LessThen;
+    end;
+
+    FProgram.Add(ProgramLine);
+  end
+end;
+
+function TAdventOfCodeDay11.SolveA: Variant;
+var
+  acc: int64;
+  programLine: TProgramLine;
+begin
+  acc := 2026;
+
+  for programLine in FProgram do
+  begin
+    case programLine.Evaluation of
+      LessThen: if acc >= programLine.EvaluationValue then continue;
+      GreaterThen: if acc <= programLine.EvaluationValue then continue;
+    end;
+
+    if programLine.AddValue then
+      acc := acc + programLine.Value
+    else
+      acc := programLine.Value - acc;
+  end;
+
+  Result := acc;
+end;
+
+type TRange = record start, stop: int64 end;
+function TAdventOfCodeDay11.SolveB: Variant;
+
+  function TransForm(aProgramLine: TProgramLine; aAcc: int64): int64;
+  begin
+    if aProgramLine.AddValue then
+      Result := aAcc - aProgramLine.Value
+    else
+      Result := aProgramLine.Value - aAcc;
+  end;
+
+  procedure AppendMerged(aResultList: TList<TRange>; const aRange: TRange);
+  var
+    currentRange: TRange;
+  begin
+    if aResultList.Count = 0 then
+    begin
+      aResultList.Add(aRange);
+      Exit;
+    end;
+
+    currentRange := aResultList.Last;
+    if (aRange.start <= currentRange.stop) or (aRange.start - 1 = currentRange.stop) then
+    begin
+      currentRange.stop := Max(currentRange.stop, aRange.stop);
+      aResultList[aResultList.Count - 1] := currentRange;
+    end
+    else
+      aResultList.Add(aRange);
+  end;
+
+  procedure MergeRanges(aCurrentRanges, aCalculatedRanges, aResultList: TList<TRange>);
+  var
+    i, j: Integer;
+  begin
+    aResultList.Clear;
+    i := 0;
+    j := 0;
+
+    if aCalculatedRanges.Count > 1 then
+      if aCalculatedRanges.First.start > aCalculatedRanges.Last.start then
+        aCalculatedRanges.Reverse;
+
+    while (i < aCurrentRanges.Count) and (j < aCalculatedRanges.Count) do
+    begin
+      if aCurrentRanges[I].start <= aCalculatedRanges[J].start then
+      begin
+        AppendMerged(aResultList, aCurrentRanges[i]);
+        Inc(i);
+      end
+      else
+      begin
+        AppendMerged(aResultList, aCalculatedRanges[j]);
+        Inc(j);
+      end;
+    end;
+
+    while i < aCurrentRanges.Count do
+    begin
+      AppendMerged(aResultList, aCurrentRanges[i]);
+      Inc(i);
+    end;
+
+    while j < aCalculatedRanges.Count do
+    begin
+      AppendMerged(aResultList, aCalculatedRanges[j]);
+      Inc(j);
+    end;
+
+    aCurrentRanges.Clear;
+    aCalculatedRanges.Clear;
+  end;
+
+var
+  i, j : integer;
+  CurrentRange, Range: TRange;
+  p1, p2: int64;
+  ProgramLine: TProgramLine;
+  RangesToCalc, CurrentRanges, CalculatedRanges: TList<TRange>;
+begin
+  RangesToCalc := TList<TRange>.Create;
+  CurrentRanges := TList<TRange>.Create;
+  CalculatedRanges := TList<TRange>.Create;
+
+  Range.start := 2026;
+  Range.stop := 2026;
+  RangesToCalc.Add(Range);
+
+  for i := FInput.Count -1 downto 0 do
+  begin
+    ProgramLine := FProgram[i];
+
+    for j := 0 to RangesToCalc.Count - 1 do
+    begin
+      CurrentRange := RangesToCalc[j];
+
+      if ProgramLine.Evaluation = TEvaluation.None then
+      begin
+        p1 := TransForm(ProgramLine, CurrentRange.start);
+        p2 := TransForm(ProgramLine, CurrentRange.stop);
+
+        Range.start := min(p1, p2);
+        Range.stop := max(p1, p2);
+        CalculatedRanges.Add(Range)
+      end
+      else if ProgramLine.Evaluation = TEvaluation.LessThen then
+      begin
+        if CurrentRange.start >= ProgramLine.EvaluationValue then
+          CurrentRanges.Add(CurrentRange)
+        else if InRange(ProgramLine.EvaluationValue, CurrentRange.start, CurrentRange.Stop) then
+        begin
+          Range.start := ProgramLine.EvaluationValue;
+          Range.stop := CurrentRange.stop;
+          CurrentRanges.Add(Range);
+        end;
+
+        p1 := TransForm(ProgramLine, CurrentRange.start);
+        p2 := TransForm(ProgramLine, CurrentRange.Stop);
+
+        Range.start := Min(p1, p2);
+        Range.stop := Max(p1, p2);
+
+        if Range.Stop < ProgramLine.EvaluationValue then
+          CalculatedRanges.Add(Range)
+        else if InRange(ProgramLine.EvaluationValue, Range.start, Range.Stop) then
+        begin
+          Range.stop := ProgramLine.EvaluationValue -1;
+          CalculatedRanges.Add(Range)
+        end;
+      end
+      else if ProgramLine.Evaluation = TEvaluation.GreaterThen then
+      begin
+        if CurrentRange.Stop <= ProgramLine.EvaluationValue then
+          CurrentRanges.Add(CurrentRange)
+        else if InRange(ProgramLine.EvaluationValue, CurrentRange.start, CurrentRange.Stop) then
+        begin
+          Range.start := CurrentRange.start;
+          Range.stop := ProgramLine.EvaluationValue;
+          CurrentRanges.Add(Range);
+        end;
+
+        p1 := TransForm(ProgramLine, CurrentRange.start);
+        p2 := TransForm(ProgramLine, CurrentRange.Stop);
+
+        Range.start := Min(p1, p2);
+        Range.stop := Max(p1, p2);
+
+        if Range.start > ProgramLine.EvaluationValue then
+          CalculatedRanges.Add(Range)
+        else if InRange(ProgramLine.EvaluationValue, Range.start, Range.Stop) then
+        begin
+          Range.start := ProgramLine.EvaluationValue +1;
+          CalculatedRanges.Add(Range);
+        end;
+      end;
+    end;
+
+    if i >= 1 then
+      MergeRanges(CurrentRanges, CalculatedRanges, RangesToCalc);
+  end;
+
+  Result := 0;
+  for Range in CurrentRanges do
+    Result := Result + (Range.stop - Range.start + 1);
+
+  for Range in CalculatedRanges do
+    Result := Result + (Range.stop - Range.start + 1);
+
+  RangesToCalc.Free;
+  CurrentRanges.Free;
+  CalculatedRanges.Free;
+end;
+{$ENDREGION}
+
 {$REGION 'TAdventOfCodeDay'}
 procedure TAdventOfCodeDay.AfterSolve;
 begin
@@ -999,6 +2235,8 @@ initialization
 
 RegisterClasses([
   TAdventOfCodeDay1, TAdventOfCodeDay2, TAdventOfCodeDay3, TAdventOfCodeDay4,
-  TAdventOfCodeDay5, TAdventOfCodeDay6, TAdventOfCodeDay7, TAdventOfCodeDay8 ]);
+  TAdventOfCodeDay5, TAdventOfCodeDay6, TAdventOfCodeDay7, TAdventOfCodeDay8,
+  TAdventOfCodeDay9, TAdventOfCodeDay10,TAdventOfCodeDay11
+  ]);
 
 end.

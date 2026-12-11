@@ -18,7 +18,7 @@ public
   Class procedure RunTests(aConfig: TAOCConfig);
 end;
 
-Const AOCTestData: array[0..7] of AOCTest =
+Const AOCTestData: array[0..9] of AOCTest =
 (
   (AOCClass: TAdventOfCodeDay1; ExpectedSolutionA: '329571312'; ExpectedSolutionB: '158870400'),
   (AOCClass: TAdventOfCodeDay2; ExpectedSolutionA: '3895'; ExpectedSolutionB: '6337'),
@@ -27,7 +27,11 @@ Const AOCTestData: array[0..7] of AOCTest =
   (AOCClass: TAdventOfCodeDay5; ExpectedSolutionA: '17676'; ExpectedSolutionB: '40180768'),
   (AOCClass: TAdventOfCodeDay6; ExpectedSolutionA: '1009'; ExpectedSolutionB: '32,40'),
   (AOCClass: TAdventOfCodeDay7; ExpectedSolutionA: '17803,19883'; ExpectedSolutionB: '15163,11709'),
-  (AOCClass: TAdventOfCodeDay8; ExpectedSolutionA: 'krbknbpwkngqpwkr'; ExpectedSolutionB: 'bgqkwkrbgqpwnkrb')
+  (AOCClass: TAdventOfCodeDay8; ExpectedSolutionA: 'krbknbpwkngqpwkr'; ExpectedSolutionB: 'bgqkwkrbgqpwnkrb'),
+
+  (AOCClass: TAdventOfCodeDay10; ExpectedSolutionA: '32170844160'; ExpectedSolutionB: '730422000'),
+  (AOCClass: TAdventOfCodeDay11; ExpectedSolutionA: '13651832'; ExpectedSolutionB: '142616960451768')
+
 
 
 );
