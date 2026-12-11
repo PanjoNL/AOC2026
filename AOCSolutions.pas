@@ -54,14 +54,14 @@ type
     function SolveB: Variant; override;
   end;
 
-  TButton = class
+  TMicrowaveButton = class
   public
     function Apply(const aValue: integer): integer; virtual; abstract;
   end;
 
   TAdventOfCodeDay5 = class(TAdventOfCode)
   private
-    Buttons: TList<TButton>;
+    Buttons: TList<TMicrowaveButton>;
   protected
     procedure BeforeSolve; override;
     procedure AfterSolve; override;
@@ -421,35 +421,35 @@ end;
 
 {$REGION 'TAdventOfCodeDay5'}
 type
-  TAppendButton = class(TButton)
+  TAppendButton = class(TMicrowaveButton)
     Value: integer;
   public
     constructor create(aValue: integer);
     function Apply(const aValue: integer): integer; override;
   end;
 
-  TMultieplieButton = class(TButton)
+  TMultieplieButton = class(TMicrowaveButton)
     Value: integer;
   public
     constructor create(aValue: integer);
     function Apply(const aValue: integer): integer; override;
   end;
 
-  TDivideButton = class(TButton)
+  TDivideButton = class(TMicrowaveButton)
     Value: integer;
   public
     constructor create(aValue: integer);
     function Apply(const aValue: integer): integer; override;
   end;
 
-  TReplaceButton = class(TButton)
+  TReplaceButton = class(TMicrowaveButton)
     Value1, Value2: string;
   public
     constructor create(aValue1, aValue2: string);
     function Apply(const aValue: integer): integer; override;
   end;
 
-  TOctButton = class(TButton)
+  TOctButton = class(TMicrowaveButton)
   public
     function Apply(const aValue: integer): integer; override;
   end;
@@ -532,7 +532,7 @@ var
   s, cleanCommand: string;
   i: integer;
 begin
- buttons := TObjectList<TButton>.Create;
+ buttons := TObjectList<TMicrowaveButton>.Create;
 
   Split := SplitString(FInput[0], ' ');
   for s in Split do
@@ -566,7 +566,7 @@ var
 
   procedure PressButtons(aDepth: integer; aCurrentVal:int64);
   var
-    Button: TButton;
+    Button: TMicrowaveButton;
     NewVal: int64;
   begin
     Seen.AddOrSetValue(aCurrentVal, true);
@@ -600,7 +600,7 @@ var
 
   procedure PressButtons(aCurrentVal:int64);
   var
-    Button: TButton;
+    Button: TMicrowaveButton;
   begin
     if (aCurrentVal > 9999) or Seen.ContainsKey(aCurrentVal) then
       Exit;
@@ -1723,14 +1723,11 @@ end;
 type
   TLookupWork = record Position: TPosition; Steps: integer end;
 
-type TWork2 = record
-  Robots: Array of TPosition;
-  Steps: integer;
-  XPositions,
-  YPositions,
-  CacheKey: int64;
-
-
+  TWork2 = record
+    Steps, EstimatedStepsLeft: integer;
+    XPositions,
+    YPositions,
+    CacheKey: int64;
 end;
 
 procedure TAdventOfCodeDay10.BeforeSolve;
@@ -1740,53 +1737,45 @@ procedure TAdventOfCodeDay10.BeforeSolve;
     StepMask: integer = 32767;
     XOffsets: Array[TAOCDirection] of integer = (0, 1, 0, -1, 0);
     YOffsets: Array[TAOCDirection] of integer = (-1, 0, 1, 0, 0);
-
-
   var
     Grid: TAocGrid<Char>;
-    InputRobots, Shelters: TList<TPosition>;
+    Robots, Shelters: TList<TPosition>;
     kvp: TPair<TPosition, Char>;
     Work: PriorityQueue<integer, TWork2>;
-    CurrentWork, NextWork: TWork2;
-    Robot, tmpPosition: TPosition;
+    CurrentLookupValue, LookupValue, i, MaskSize, TotalSteps, CellId, GridWidth, x, y, xTmp, yTmp, BestSteps: integer;
+    Robot, Shelter: TPosition;
+    Mask: int64;
+    CurrentWork: TWork2;
     dir: TAOCDirection;
     c: char;
-    Seen: TDictionary<int64, boolean>;
-    iets, i: integer;
-    Key: string;
-    AllOnShelter: boolean;
+    Seen: TDictionary<int64, integer>;
     Dirs: TAOCDirections;
-//    StepsToShelter: TDictionary<Int64, integer>;
     LookupQueue: TQueue<TLookupWork>;
     NextLookupWork, LookupWork: TLookupWork;
     LookupGrid: TAocGrid<integer>;
-    CellId, TotalSteps, MaskSize, Mask, LookupValue, GridWidth, GridHeight, x, y: integer;
-    CacheKey: int64;
-
+    CalculatedNextWork: Array[TAOCDirection] of TWork2;
   begin
     Grid := TAocGridHelper.CreateCharGrid(aLines);
     LookupGrid := TAocStaticGrid<integer>.Create(Grid.MaxX, Grid.MaxY);
-    InputRobots := TList<TPosition>.Create;
+    Robots := TList<TPosition>.Create;
     Shelters := TList<TPosition>.Create;
     LookupQueue := TQueue<TLookupWork>.Create;
-    Seen := TDictionary<int64, boolean>.Create;
+    Seen := TDictionary<int64, integer>.Create;
 
     try
       for kvp in Grid do
       begin
         if kvp.Value = '@' then
-          InputRobots.Add(kvp.Key);
+          Robots.Add(kvp.Key);
         if kvp.Value = 'S' then
           Shelters.Add(kvp.key);
       end;
 
-      GridWidth := (Grid.MaxX - 1) div (InputRobots.Count ) - 1;
-      GridHeight := Grid.MaxY - 2;
+      GridWidth := (Grid.MaxX - 1) div (Robots.Count ) - 1;
 
-
-      for Robot in Shelters do
+      for Shelter in Shelters do
       begin
-        LookupWork.Position := Robot;
+        LookupWork.Position := Shelter;
         LookupWork.Steps := 0;
         LookupQueue.Enqueue(LookupWork);
         CellId := 1;
@@ -1803,14 +1792,14 @@ procedure TAdventOfCodeDay10.BeforeSolve;
 
           for dir in [north, east, south, west] do
           begin
-            tmpPosition := LookupWork.Position.Clone.ApplyDirection(dir);
+            robot := LookupWork.Position.Clone.ApplyDirection(dir);
 
-            if Grid.TryGetValue(tmpPosition, c) then
+            if Grid.TryGetValue(robot, c) then
             begin
               if (c = '#') then
                 Continue;
 
-              NextLookupWork.Position := tmpPosition;
+              NextLookupWork.Position := robot;
               NextLookupWork.Steps := LookupWork.Steps + 1;
               LookupQueue.Enqueue(NextLookupWork);
             end;
@@ -1818,25 +1807,23 @@ procedure TAdventOfCodeDay10.BeforeSolve;
         end;
       end;
 
+
       totalSteps := 0;
-      for Robot in InputRobots do
+      for Robot in Robots do
         inc(totalSteps, LookupGrid.GetValue(Robot) and StepMask) ;
 
       ResultA := ResultA * totalSteps;
-
-      MaskSize := 64 div InputRobots.Count;
-      Mask := (1 shl MaskSize) -1;
+      MaskSize := 64 div Robots.Count;
+      Mask := (Int64(1) shl MaskSize) - 1;
 
       Work := PriorityQueue<integer, TWork2>.Create;
 
-      SetLength(CurrentWork.Robots, InputRobots.Count);
       CurrentWork.XPositions := 0;
       CurrentWork.YPositions := 0;
-      for i := 0 to InputRobots.Count - 1 do
+      for i := 0 to Robots.Count - 1 do
       begin
-        CurrentWork.Robots[i] := InputRobots[i];
-        CurrentWork.XPositions := (CurrentWork.XPositions shl MaskSize) + InputRobots[i].X - (i * (GridWidth + 1)) - 1;
-        CurrentWork.YPositions := (CurrentWork.YPositions shl MaskSize) + InputRobots[i].Y - 1;
+        CurrentWork.XPositions := (CurrentWork.XPositions shl MaskSize) + Robots[i].X - (i * (GridWidth + 1)) - 1;
+        CurrentWork.YPositions := (CurrentWork.YPositions shl MaskSize) + Robots[i].Y - 1;
       end;
 
       CurrentWork.Steps := 0;
@@ -1847,81 +1834,69 @@ procedure TAdventOfCodeDay10.BeforeSolve;
       begin
         CurrentWork := Work.Dequeue;
 
-        if not Seen.TryAdd(CurrentWork.CacheKey, True) then
+        if (Seen.TryGetValue(CurrentWork.CacheKey, BestSteps)) and (BestSteps < CurrentWork.Steps) then
           Continue;
 
         Dirs := [];
-        for i := 0 to InputRobots.Count -1 do
-//        for Robot in CurrentWork.Robots do
-        begin
-          Robot := CurrentWork.Robots[i];
-          x := (1 + (GridWidth + 1) * i) + (CurrentWork.XPositions shr (MaskSize * (InputRobots.Count - i-1))) and mask;
 
-          Assert(Robot.X = x);
+        for dir in [north, east, south, west] do
+        begin
+          CalculatedNextWork[dir].Steps := CurrentWork.Steps + 1;
+          CalculatedNextWork[dir].EstimatedStepsLeft := 0;
+          CalculatedNextWork[dir].XPositions := 0;
+          CalculatedNextWork[dir].YPositions := 0;
+          CalculatedNextWork[dir].CacheKey := 0;
+        end;
+
+        for i := 0 to Robots.Count -1 do
+        begin
+          x := (1 + (GridWidth + 1) * i) + (CurrentWork.XPositions shr (MaskSize * (Robots.Count - i-1))) and mask;
+          y := 1 + (CurrentWork.YPositions shr (MaskSize * (Robots.Count - i-1))) and mask;
+          CurrentLookupValue := LookupGrid.GetValue(x, y);
 
           for dir in [north, east, south, west] do
           begin
-            if dir in  Dirs then
-              continue;
+            xTmp := x + XOffsets[dir];
+            yTmp := y + YOffsets[dir];
 
-            tmpPosition := Robot.Clone.ApplyDirection(dir);
-            if LookupGrid.GetValue(tmpPosition) > 0 then
-              Dirs := Dirs + [dir];
+            LookupValue := LookupGrid.GetValue(xTmp, yTmp);
+            if LookupValue > 0 then
+            begin
+              Dirs := Dirs + [dir]
+            end
+            else
+            begin
+              xTmp := x;
+              yTmp := y;
+              LookupValue := CurrentLookupValue;
+            end;
+
+            CalculatedNextWork[dir].EstimatedStepsLeft := Max(CalculatedNextWork[dir].EstimatedStepsLeft, LookupValue and StepMask);
+            CalculatedNextWork[dir].XPositions :=(CalculatedNextWork[dir].XPositions shl MaskSize) + xTmp - (i * (GridWidth + 1)) - 1;
+            CalculatedNextWork[dir].YPositions := (CalculatedNextWork[dir].YPositions shl MaskSize) + yTmp - 1;
+            CalculatedNextWork[dir].CacheKey := (CalculatedNextWork[dir].CacheKey shl MaskSize) + (LookupValue shr 16);
           end;
         end;
 
         for dir in Dirs do
         begin
-          CacheKey := 0;
-          SetLength(NextWork.Robots, InputRobots.Count);
-          NextWork.XPositions := 0;
-          NextWork.YPositions := 0;
-
-          iets := 0;
-          for i := 0 to InputRobots.Count -1 do
+          if CalculatedNextWork[dir].EstimatedStepsLeft = 0 then
           begin
-            tmpPosition := CurrentWork.Robots[i].Clone.ApplyDirection(dir);
-
-            LookupValue := LookupGrid.GetValue(tmpPosition);
-            if LookupValue = 0 then
-            begin
-              tmpPosition := CurrentWork.Robots[i].Clone;
-              LookupValue := LookupGrid.GetValue(tmpPosition);
-            end;
-
-
-
-            NextWork.Robots[i] := tmpPosition;
-            iets := Max(iets, LookupValue and StepMask);
-
-            NextWork.XPositions :=(NextWork.XPositions shl MaskSize) + tmpPosition.X - (i * (GridWidth + 1)) - 1;
-            NextWork.YPositions := (NextWork.YPositions shl MaskSize) + tmpPosition.Y - 1;
-
-
-            CacheKey := (CacheKey shl MaskSize) + (LookupValue shr 16);
-
-          end;
-
-          if Iets = 0 then
-          begin
-            ResultB := ResultB * NextWork.Steps;
-
+            ResultB := ResultB * CalculatedNextWork[dir].Steps;
             Exit;
-
           end;
 
-          NextWork.Steps := CurrentWork.Steps + 1;
-          NextWork.CacheKey := CacheKey;
-          Work.Enqueue(NextWork.Steps + iets, NextWork);
-
-        end;
-
-        SetLength(CurrentWork.Robots, 0);
+          if (not Seen.TryGetValue(CalculatedNextWork[dir].CacheKey, BestSteps)) or (BestSteps > CalculatedNextWork[dir].Steps)  then
+          begin
+            Work.Enqueue(CalculatedNextWork[dir].Steps + CalculatedNextWork[dir].EstimatedStepsLeft, CalculatedNextWork[dir]);
+            Seen.AddOrSetValue(CalculatedNextWork[dir].CacheKey, CalculatedNextWork[dir].Steps);
+          end
+        end
     end;
     finally
       LookupGrid.Free;
       Grid.free;
-      InputRobots.Free;
+      Robots.Free;
       Shelters.Free;
       LookupQueue.Free;
       Seen.Free;
@@ -1932,7 +1907,6 @@ var
   i: integer;
   Lines: TStringList;
 begin
-
   ResultA := 1;
   ResultB := 1;
   Lines := TStringList.Create;
@@ -1954,7 +1928,6 @@ begin
 
   Lines.Free;
 end;
-
 
 function TAdventOfCodeDay10.SolveA: Variant;
 begin
